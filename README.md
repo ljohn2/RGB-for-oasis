@@ -1,4 +1,4 @@
-# Oasis Lights - Unofficial Android app and CLI Bridge with RGB Controls
+# Oasis Lights (Ambient 2): Unofficial Android App, RGB Controller & Python CLI
 
 [![Latest Release](https://img.shields.io/github/v/release/ljohn2/oasis-lights?label=Android%20APK)](https://github.com/ljohn2/oasis-lights/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
