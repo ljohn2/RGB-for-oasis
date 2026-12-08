@@ -1,96 +1,99 @@
-# Oasis Lights — Unofficial Android App, Local Bridge & CLI
+# Oasis Lights
 
 > [!WARNING]
-> **Unofficial Software — Use at Your Own Risk**
-> This is an **unofficial, independent, open-source community project**. The author is **not affiliated with, endorsed by, sponsored by, or connected in any way to Oasis Lighting, HeyOasis, or Mixtiles**.
+> **Unofficial software. Use at your own risk.**
+> This is an independent open-source project. The author is not affiliated with, endorsed by, or sponsored by Oasis Lighting, HeyOasis, or Mixtiles.
 >
-> Because this project controls your lights through an **unofficial, undocumented control path** (including direct 5-channel RGB PWM commands), **the author is not responsible or liable for any damage, malfunction, hardware degradation, voided warranties, or other issues that may occur from using this software**. All product names, trademarks, and registered trademarks belong to their respective owners.
+> This software controls your bulbs through an unofficial, undocumented path, including direct 5-channel RGB PWM commands. The author is not responsible or liable for any hardware damage, malfunction, hardware degradation, voided warranties, or other issues that may occur from using it. All product names and trademarks belong to their respective owners.
 
-Control **[Oasis Ambient 2](https://heyoasis.com)** smart bulbs (by [Oasis](https://heyoasis.com)) directly from a native Android app (with a Home Screen widget), a lightweight local Python bridge + installable PWA, or a zero-dependency Python CLI — **including full calibrated RGB color control and on-device RGB color schedules** unlocked directly on the bulbs' 5-channel LED driver.
+Unofficial controller for [Oasis Ambient 2](https://heyoasis.com) smart bulbs (made by [Oasis](https://heyoasis.com)). It includes a native Android app with a home screen widget, a local Python bridge with an installable PWA, and a Python CLI. Alongside standard white warmth controls, it exposes full calibrated RGB color control and on-device RGB schedules on the bulbs' 5-channel LED driver.
 
----
+## RGB color control
 
-## Full RGB Color Control (Highlight Feature)
+Oasis Ambient 2 bulbs use an ESP32-C6 microcontroller and an SM5235E 5-channel LED driver (`red`, `green`, `blue`, `cold`, `warm`) running ESP RainMaker. The official app focuses on white color temperatures, but the firmware also accepts direct 5-channel PWM writes through the `Light Set` parameter, which allows arbitrary RGB colors on every bulb.
 
-Oasis Ambient 2 bulbs ship with an **ESP32-C6** and an **SM5235E 5-channel LED driver** (`red`, `green`, `blue`, `cold`, `warm`) running on ESP RainMaker. While the stock experience centers on white/warmth temperatures, the firmware exposes direct 5-channel PWM control through the `Light Set` parameter — unlocking full RGB color lighting across every bulb.
+Sending raw sRGB values straight to linear PWM washes out mixed colors like orange, purple, pink, and cyan, and lets the green and blue emitters overpower red. Both the Android app and the Python bridge convert colors before sending them to the SM5235E driver:
 
-### What's Included for RGB
-- **Perceptually Calibrated Color Output:** Raw linear PWM washes out mixed hues (orange, purple, pink, cyan) and over-drives green/blue emitters. Both the Android app and Python bridge apply a calibrated pipeline tuned for the SM5235E driver:
-  - **sRGB → Linear Gamma (`γ = 2.2`)** for true-to-picker mixed colors
-  - **Perceptual Brightness Curve (`(brightness / 100)^1.6`, floor `0.02`)** for smooth dimming without color collapse
-  - **Per-Channel RGB Gain Balance (`R = 1.0`, `G = 0.72`, `B = 0.85`)** to keep whites neutral and hues saturated
-- **Inline 2D Hue × Saturation Touch Pad (Android):** Drag or tap across the full hue spectrum and saturation range with live debounced cloud updates and an OLED-dark ambient backdrop that glows to match your room.
-- **Dedicated Saturation Bar & `#RRGGBB` Hex Input:** Fine-tune pastel-to-vivid saturation or type exact hex color codes (auto-dismisses keyboard on Apply).
-- **8 Vivid Color Swatches + Persistent Saved Colors:** One-tap presets (*Crimson, Sunset, Gold, Emerald, Cyan, Ocean, Violet, Magenta*) plus `+ Save` to pin custom hex colors locally across sessions.
-- **Room-Wide or Per-Bulb RGB:** Apply colors to all bulbs simultaneously from the master card, or tap any bulb tile to open its individual control sheet and set independent colors per bulb.
-- **On-Device RGB Color Schedules (`Schedule.Schedules`):** Schedule automatic RGB colors and brightness by time of day and days of week using ESP RainMaker's native `esp.service.schedule` service (up to 10 schedules stored directly on the bulbs — they fire even when your phone is offline).
+- sRGB to linear gamma (`γ = 2.2`) so mixed hues match the picker.
+- Brightness scaling of `(brightness / 100)^1.6` with a `0.02` floor so dimming stays even at low levels.
+- Per-channel gain trim (`R = 1.0`, `G = 0.72`, `B = 0.85`) to balance the green and blue LEDs against red.
 
-For wire payloads, firmware quirks, and calibration math, see [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md).
+In the Android app, RGB controls include:
 
----
+- An inline 2D Hue × Saturation touch pad with debounced cloud updates and an OLED-dark background that shifts to match the active room color.
+- A dedicated saturation bar and a `#RRGGBB` hex field that dismisses the keyboard when you tap Apply.
+- Eight built-in swatches (Crimson, Sunset, Gold, Emerald, Cyan, Ocean, Violet, Magenta) plus a `+ Save` button to store custom hex colors locally across sessions.
+- Room-wide color control from the master card, or per-bulb color control from any bulb's bottom sheet.
+- On-device RGB schedules via ESP RainMaker's `esp.service.schedule` (`Schedule.Schedules`). Bulbs store up to 10 color and brightness schedules locally by time of day and days of the week, so they run even when your phone is offline.
 
-## All Features
+See [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md) for wire payloads, firmware quirks, and calibration math.
 
-### 1. Native Android App (`android/`)
-Standalone Kotlin + Jetpack Compose (Material 3) app that communicates directly with the Oasis ESP RainMaker cloud over Wi-Fi or mobile data (no PC or local server required).
+## Features
+
+### Android app (`android/`)
+
+A standalone Kotlin and Jetpack Compose (Material 3) app that talks directly to the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. You do not need a PC or local server running.
 
 <table>
   <tr>
     <td align="center" width="33%">
       <img src="docs/images/android-rgb-color.png" alt="Android app RGB color pad with dynamic blue ambient glow" width="240" /><br />
-      <sub><b>RGB Color Control</b><br />2D Hue × Saturation pad, hex input &amp; live ambient glow</sub>
+      <sub><b>RGB color control</b><br />2D Hue × Saturation pad, hex input, and live backdrop</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/images/android-warmth-ambient.png" alt="Android app warm amber 2400K ambient glow and bulb grid" width="240" /><br />
-      <sub><b>Dynamic Warmth Backdrop</b><br />OLED UI adapts to live bulb temperature &amp; 2×2 bulb grid</sub>
+      <sub><b>Warmth backdrop</b><br />OLED dark UI at 2400K with the 2×2 bulb grid</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/images/android-color-schedule.png" alt="Android app on-device RGB color schedule editor" width="240" /><br />
-      <sub><b>On-Device RGB Schedules</b><br />Schedule calibrated RGB colors &amp; repeat days on-bulb</sub>
+      <sub><b>On-device RGB schedules</b><br />Time, repeat days, color, and brightness stored on-bulb</sub>
     </td>
   </tr>
 </table>
 
-- **OLED-Dark Dynamic UI:** Ambient radial backdrop smoothly animates to match the live warmth or RGB color of your room.
-- **Master Control Card + 2×2 Bulb Grid:** Toggle all lights, drag the tactile glowing brightness bar, switch between **Warmth** and **Color** tabs, or tap any bulb tile for an individual slide-up control sheet.
-- **Warmth & Tunable White (`1000K–4000K`):** Continuous Kelvin spectrum bar plus all 9 Oasis warmth presets (*Bright 4000K, Neutral 3600K, Soft 3200K, Glow 2800K, Amber 2400K, Candle 2000K, Dusk 1500K, Maui 1100K, Red 1000K*).
-- **Dual Schedule Engine (`Schedules` tab):**
-  - **Warmth Schedules (`Automations`):** Fixed time or **Sunrise / Sunset** triggers (±120 min offset), repeat day masks, target brightness (`0%` = Turn Off) & Kelvin, smooth fade durations (`Instant` to `60m`), plus a global **Pause Schedules** switch.
-  - **RGB Color Schedules (`Schedule.Schedules`):** Native on-bulb RainMaker schedules that turn on and set calibrated `Light Set` RGB values automatically.
-- **Home Screen Widget (`OasisWidgetProvider`):** Instant one-tap **All On**, **All Off**, **Candle (2000K)**, **Glow (2800K)**, and **Bright (4000K)** controls right from your Android home screen.
-- **Optimistic State Reconciliation:** Smooth 35-second optimistic UI prevents slider snap-back during the ~20-second cloud state echo delay.
+- OLED-dark interface whose radial background shifts to match the room's current warmth or RGB color.
+- Master control card for all lights with a brightness bar and Warmth/Color tabs, above a 2×2 grid of bulb tiles. Tapping any bulb opens a slide-up sheet for individual control.
+- Tunable white from `1000K` to `4000K` via a continuous Kelvin slider and all 9 Oasis warmth presets: Bright (4000K), Neutral (3600K), Soft (3200K), Glow (2800K), Amber (2400K), Candle (2000K), Dusk (1500K), Maui (1100K), and Red (1000K).
+- A Schedules tab covering both schedule types:
+  - Warmth schedules (`Automations`): fixed time or sunrise/sunset triggers (±120 min offset), repeat day masks, target brightness (`0%` turns bulbs off) and Kelvin, fade durations from `Instant` to `60m`, and a global Pause Schedules toggle.
+  - RGB color schedules (`Schedule.Schedules`): on-bulb RainMaker schedules that turn lights on and apply calibrated `Light Set` RGB values automatically.
+- Home screen widget (`OasisWidgetProvider`) with one-tap buttons for All On, All Off, Candle (2000K), Glow (2800K), and Bright (4000K).
+- Optimistic state tracking with a 35-second TTL so sliders do not snap back during the ~20-second cloud state echo delay.
 
-### 2. Local Python Bridge & Installable PWA (`oasisd.py` + `web/`)
-Zero external dependencies (Python standard library only).
-- Runs a local HTTP bridge (`http://127.0.0.1:8765`) with background state polling, automatic token refresh, optimistic writes, and calibrated RGB support.
-- Serves a mobile-first **Progressive Web App** (`web/index.html`, `manifest.webmanifest`, `sw.js`) with master and per-bulb brightness, Kelvin, warmth presets, 8 RGB swatches, and a custom color picker.
-- Exposes a simple JSON API (`/api/lights`, `/api/all/set`, `/api/light/<id>/set`, `/api/refresh`) suitable for scripts, dashboards, or remote access via Tailscale (`tailscale serve --bg 8765`).
+### Local Python bridge and PWA (`oasisd.py` and `web/`)
 
-### 3. Stdlib Python CLI (`oasis_probe.py`)
-Zero-dependency command-line tool for signing in, inspecting RainMaker node metadata/parameters, and controlling individual bulbs from the terminal.
+Uses only the Python standard library, with no third-party dependencies.
 
----
+- Runs a local HTTP bridge at `http://127.0.0.1:8765` with background polling, automatic token refresh, optimistic writes, and calibrated RGB output.
+- Serves an installable mobile PWA (`web/index.html`, `manifest.webmanifest`, `sw.js`) with master and per-bulb brightness, Kelvin, warmth presets, 8 RGB swatches, and a custom color picker.
+- Exposes JSON endpoints (`/api/lights`, `/api/all/set`, `/api/light/<id>/set`, `/api/refresh`) for scripts, dashboards, or remote access over Tailscale (`tailscale serve --bg 8765`).
 
-## Installation & Quick Start
+### Python CLI (`oasis_probe.py`)
 
-### Android Release APK
-1. Download the signed release APK (`oasis-lights-v1.0.0.apk`) from the [**GitHub Releases**](../../releases) page.
-2. Install it on your Android device (Android 8.0 / API 26 or newer; enable *Install unknown apps* if prompted).
+A standard-library command-line tool to sign in, inspect RainMaker node metadata and parameters, and control individual bulbs from the terminal.
+
+## Installation and quick start
+
+### Android release APK
+
+1. Download the signed APK (`oasis-lights-v1.0.0.apk`) from the [GitHub Releases](../../releases) page.
+2. Install it on your Android device (requires Android 8.0 / API 26 or newer; enable Install unknown apps if prompted).
 3. Sign in with your Oasis account email and password.
-4. *(Optional)* Long-press your home screen → **Widgets** → add **Oasis Lights** for one-tap room presets.
+4. Optionally, long-press your home screen, open Widgets, and add Oasis Lights for quick room presets.
 
-To compile the Android app from source, see [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md).
+To build the Android app from source, see [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md).
 
-### Python CLI & Local Web Bridge / PWA
-Requires **Python 3.10+** (standard library only — no `pip install` needed).
+### Python CLI and local bridge
 
-1. **Authenticate (one time):**
+Requires Python 3.10 or newer and uses only the standard library, so you do not need to run `pip install`.
+
+1. Sign in once:
    ```bash
    python oasis_probe.py login your-email@example.com
    ```
-   *(Tokens are saved locally in `%LOCALAPPDATA%\oasis\tokens.json` on Windows or `~/oasis/tokens.json` on macOS/Linux — never inside the repository.)*
+   Tokens are saved locally in `%LOCALAPPDATA%\oasis\tokens.json` on Windows or `~/oasis/tokens.json` on macOS and Linux, outside this repository.
 
-2. **Inspect or control bulbs from the CLI:**
+2. Inspect or control bulbs from the terminal:
    ```bash
    python oasis_probe.py probe
    python oasis_probe.py set 0 Power true
@@ -98,23 +101,19 @@ Requires **Python 3.10+** (standard library only — no `pip install` needed).
    python oasis_probe.py set 0 CCT 2400
    ```
 
-3. **Run the Local Bridge + PWA:**
+3. Start the local bridge and PWA:
    ```bash
    python oasisd.py --host 127.0.0.1 --port 8765
    ```
-   Open `http://127.0.0.1:8765` in your browser (or install it as a PWA on your phone).
-
----
+   Open `http://127.0.0.1:8765` in your browser, or install it as a PWA on your phone.
 
 ## Documentation
 
-- [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md) — 5-channel `Light Set` RGB protocol, SM5235E calibration math, and on-device RainMaker RGB schedules.
-- [docs/API_AND_ARCHITECTURE.md](docs/API_AND_ARCHITECTURE.md) — RainMaker Cloud API endpoints, auth/token refresh, Warmth `Automations` schema, optimistic UI design, and local bridge HTTP API.
-- [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md) — Building debug and signed release APKs from source with Gradle.
+- [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md): 5-channel `Light Set` RGB payloads, SM5235E calibration math, and on-device RainMaker RGB schedules.
+- [docs/API_AND_ARCHITECTURE.md](docs/API_AND_ARCHITECTURE.md): RainMaker cloud API endpoints, token refresh, Warmth `Automations` schema, optimistic UI reconciliation, and local bridge HTTP API.
+- [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md): building debug and signed release APKs from source with Gradle.
 
----
-
-## Repository Layout
+## Repository layout
 
 ```text
 .
@@ -134,27 +133,23 @@ Requires **Python 3.10+** (standard library only — no `pip install` needed).
 └── README.md
 ```
 
----
+## Attributions
 
-## Attributions & Acknowledgments
+This project relies on reverse-engineering and protocol documentation published by other open-source contributors:
 
-This project builds on reverse-engineering and protocol discoveries shared generously by the open-source community:
+- [longweekendprojects/oasis-lights](https://github.com/longweekendprojects/oasis-lights) (MIT License): Oasis ESP RainMaker cloud API endpoints, authentication flow, and warmth presets.
+- [malpern/oasis-lights-mac](https://github.com/malpern/oasis-lights-mac) and [Oasis Lights: An Unofficial Technical Field Guide](https://malpern.github.io/oasis-lights-mac/) (MIT License): Oasis Ambient 2 hardware and firmware teardown (ESP32-C6 and SM5235E 5-channel LED driver), direct `Light Set` 5-channel RGB PWM control, and the `Automations` schedule protocol.
+- Espressif ESP RainMaker: cloud device parameter API and on-device `esp.service.schedule` service used by Oasis Ambient bulbs.
+- Android Jetpack Compose, Material 3, and Kotlin Coroutines (Apache 2.0 License): UI and concurrency libraries used by the Android app.
 
-- **[longweekendprojects/oasis-lights](https://github.com/longweekendprojects/oasis-lights)** *(MIT License)* — Documented the Oasis ESP RainMaker cloud API endpoints, authentication flow, and warmth presets.
-- **[malpern/oasis-lights-mac](https://github.com/malpern/oasis-lights-mac)** & **[Oasis Lights — An Unofficial Technical Field Guide](https://malpern.github.io/oasis-lights-mac/)** *(MIT License)* — Documented the Oasis Ambient 2 hardware/firmware architecture (ESP32-C6 + SM5235E 5-channel LED driver), direct `Light Set` 5-channel RGB PWM control, and the native `Automations` schedule protocol.
-- **Espressif ESP RainMaker** — Cloud device parameter API and on-device `esp.service.schedule` scheduling protocol used by Oasis Ambient bulbs.
-- **Android Jetpack Compose, Material 3 & Kotlin Coroutines** — Open-source UI and concurrency libraries powering the Android client (Apache 2.0 License).
+## Disclaimer, liability, and privacy
 
----
+This repository is not created by, maintained by, or affiliated with Oasis Lighting, HeyOasis, or Mixtiles.
 
-## Disclaimer, Liability & Privacy
+The software controls your lights through an unofficial path that the manufacturer does not support. It is provided "AS IS", without warranty of any kind. The author assumes no responsibility or liability for hardware damage, bulb malfunction, account issues, or other losses resulting from its use.
 
-- **Not Affiliated:** This repository is not created by, maintained by, or affiliated with Oasis Lighting / HeyOasis / Mixtiles.
-- **No Warranty / Not Responsible for Damage:** This software interacts with your bulbs through an unofficial path that is not supported by the manufacturer. It is provided **"AS IS"**, without warranty of any kind. **The author assumes no responsibility or liability for any hardware damage, bulb malfunction, account issues, or other losses resulting from its use.**
-- **Credentials Stay Local:** Your Oasis credentials are sent only to the Oasis ESP RainMaker authentication endpoint; tokens are stored exclusively on your own device (`SharedPreferences` with `allowBackup="false"` on Android, or your local user directory for Python tools). No telemetry or third-party analytics are included.
-
----
+Your Oasis credentials are sent only to the Oasis ESP RainMaker authentication endpoint. Tokens stay on your device (`SharedPreferences` with `allowBackup="false"` on Android, or your local user directory for the Python tools). There is no telemetry or third-party analytics.
 
 ## License
 
-This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for full terms.
+MIT License. See [LICENSE](LICENSE) for full terms.
