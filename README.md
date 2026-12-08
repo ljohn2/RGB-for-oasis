@@ -150,6 +150,10 @@ The software controls your lights through an unofficial path that the manufactur
 
 Your Oasis credentials are sent only to the Oasis ESP RainMaker authentication endpoint. Tokens stay on your device (`SharedPreferences` with `allowBackup="false"` on Android, or your local user directory for the Python tools). There is no telemetry or third-party analytics.
 
+## Questions and comments
+
+If you have questions, comments, or bug reports, open an issue on the [GitHub Issues](../../issues) page.
+
 ## License
 
 MIT License. See [LICENSE](LICENSE) for full terms.
