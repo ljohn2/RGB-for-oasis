@@ -1,4 +1,4 @@
-# Oasis Lights
+# Oasis Lights - Unofficial Android app and CLI Bridge with RGB Controls
 
 > [!WARNING]
 > **Unofficial software. Use at your own risk.**
