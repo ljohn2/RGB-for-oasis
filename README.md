@@ -1,4 +1,4 @@
-# Oasis Lights (Ambient 2): Unofficial Android App, RGB Controller & Python CLI
+# Oasis Lights: Unofficial Android App, RGB Controller & Python CLI
 
 [![Latest Release](https://img.shields.io/github/v/release/ljohn2/oasis-lights?label=Android%20APK)](https://github.com/ljohn2/oasis-lights/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -10,11 +10,11 @@
 >
 > This software controls your bulbs through an unofficial, undocumented path, including direct 5-channel RGB PWM commands. The author is not responsible or liable for any hardware damage, malfunction, hardware degradation, voided warranties, or other issues that may occur from using it. All product names and trademarks belong to their respective owners.
 
-Unofficial controller for [Oasis Ambient 2](https://heyoasis.com) smart bulbs (made by [Oasis / HeyOasis](https://heyoasis.com)). It includes a standalone Android app (APK) with a home screen widget, a local Python HTTP bridge with an installable PWA, and a Python CLI. Alongside standard white warmth (`1000K` to `4000K`) and circadian schedules, it exposes calibrated RGB color control and on-device RGB schedules on the bulbs' 5-channel LED driver.
+Unofficial controller for [Oasis](https://heyoasis.com) adaptive lights, including Oasis Ambient lamps and Oasis smart bulbs (HeyOasis). It includes a standalone Android app (APK) with a home screen widget, a local Python HTTP bridge with an installable PWA, and a Python CLI. Alongside standard white warmth (`1000K` to `4000K`, including pure red mode) and schedules, it exposes calibrated RGB color control and on-device RGB schedules on the lights' 5-channel LED driver.
 
 ## RGB color control
 
-Oasis Ambient 2 bulbs use an ESP32-C6 microcontroller and an SM5235E 5-channel LED driver (`red`, `green`, `blue`, `cold`, `warm`) running ESP RainMaker. The official app focuses on white color temperatures, but the firmware also accepts direct 5-channel PWM writes through the `Light Set` parameter, which allows arbitrary RGB colors on every bulb.
+Oasis lights (tested on Oasis Ambient hardware) use an ESP32-C6 microcontroller and an SM5235E 5-channel LED driver (`red`, `green`, `blue`, `cold`, `warm`) running ESP RainMaker. The official app focuses on white warmth and pure red mode, but the firmware also accepts direct 5-channel PWM writes through the `Light Set` parameter, which allows arbitrary RGB colors on every light.
 
 Sending raw sRGB values straight to linear PWM washes out mixed colors like orange, purple, pink, and cyan, and lets the green and blue emitters overpower red. Both the Android app and the Python bridge convert colors before sending them to the SM5235E driver:
 
@@ -41,7 +41,7 @@ A standalone Kotlin and Jetpack Compose (Material 3) app that talks directly to 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/images/android-rgb-color.png" alt="Oasis Ambient 2 Android app RGB color picker with 2D Hue and Saturation pad" width="240" /><br />
+      <img src="docs/images/android-rgb-color.png" alt="Oasis Lights Android app RGB color picker with 2D Hue and Saturation pad" width="240" /><br />
       <sub><b>RGB color control</b><br />2D Hue × Saturation pad, hex input, and live backdrop</sub>
     </td>
     <td align="center" width="33%">
@@ -156,8 +156,8 @@ Your Oasis credentials are sent only to the Oasis ESP RainMaker authentication e
 
 ## FAQ
 
-**Do Oasis Ambient 2 bulbs support RGB color?**
-Yes. The bulbs use an SM5235E 5-channel LED driver with dedicated red, green, blue, cold white, and warm white channels. This app writes calibrated RGB values directly to the firmware's `Light Set` parameter over ESP RainMaker.
+**Do Oasis lights support RGB color?**
+Yes. Tested Oasis Ambient hardware uses an SM5235E 5-channel LED driver with dedicated red, green, blue, cold white, and warm white channels. This app writes calibrated RGB values directly to the firmware's `Light Set` parameter over ESP RainMaker.
 
 **Does the Android app require a computer or local server?**
 No. The Android app communicates directly with the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. The Python bridge (`oasisd.py`) and CLI (`oasis_probe.py`) are optional tools for desktop, web/PWA, or scripted control.
