@@ -142,7 +142,7 @@ Requires Python 3.10 or newer and uses only the standard library, so you do not 
 This project relies on reverse-engineering and protocol documentation published by other open-source contributors:
 
 - [longweekendprojects/oasis-lights](https://github.com/longweekendprojects/oasis-lights) (MIT License): Oasis ESP RainMaker cloud API endpoints, authentication flow, and warmth presets.
-- [malpern/oasis-lights-mac](https://github.com/malpern/oasis-lights-mac) and [Oasis Lights: An Unofficial Technical Field Guide](https://malpern.github.io/oasis-lights-mac/) (MIT License): Oasis Ambient 2 hardware and firmware teardown (ESP32-C6 and SM5235E 5-channel LED driver), direct `Light Set` 5-channel RGB PWM control, and the `Automations` schedule protocol.
+- [malpern/oasis-lights-mac](https://github.com/malpern/oasis-lights-mac) and [Oasis Lights: An Unofficial Technical Field Guide](https://malpern.github.io/oasis-lights-mac/) (MIT License): Oasis Ambient hardware and firmware teardown (ESP32-C6 and SM5235E 5-channel LED driver), local Bluetooth Mesh RGB findings, and the `Automations` schedule protocol.
 - Espressif ESP RainMaker: cloud device parameter API and on-device `esp.service.schedule` service used by Oasis Ambient bulbs.
 - Android Jetpack Compose, Material 3, and Kotlin Coroutines (Apache 2.0 License): UI and concurrency libraries used by the Android app.
 
