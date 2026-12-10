@@ -47,7 +47,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.local.oasislights.data.ColorSwatch
 import com.local.oasislights.data.AutomationStartTime
 import com.local.oasislights.data.OasisAutomation
 import com.local.oasislights.data.OasisColorSchedule
@@ -490,13 +489,12 @@ private fun ColorScheduleEditorSheet(
             // Color selection (Saved Colors + Built-in Swatches + Hex)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Color", color = TextSub, fontSize = 12.sp)
-                val swatches = (OasisConstants.COLOR_SWATCHES + savedColors.map {
-                    ColorSwatch(OasisConstants.formatHex(it), it)
-                }).distinctBy { it.rgb }
-                ColorSwatchGrid(swatches, colorRgb) { rgb ->
+                fun selectColor(rgb: Int) {
                     colorRgb = rgb
                     hexText = OasisConstants.formatHex(rgb)
                 }
+                ColorSwatchGrid(OasisConstants.COLOR_SWATCHES, colorRgb, ::selectColor)
+                SavedColorChoices(savedColors, colorRgb, ::selectColor)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,

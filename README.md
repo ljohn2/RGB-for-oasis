@@ -26,7 +26,7 @@ In the Android app, RGB controls include:
 
 - Hue and saturation sliders preview a color before you send it to the room or an individual bulb.
 - Enter a `#RRGGBB` value for an exact match, then tap Apply color.
-- Choose from eight built-in swatches or tap Save color to keep your own presets.
+- Choose from eight built-in swatches or tap Save color to keep your own presets. Saved colors show a swatch and its hex code in the picker and color schedule editor.
 - Room-wide color control from the master card, or per-bulb color control from any bulb's bottom sheet.
 - On-device RGB schedules via ESP RainMaker's `esp.service.schedule` (`Schedule.Schedules`). Bulbs store up to 10 color and brightness schedules locally by time of day and days of the week, so they run even when your phone is offline.
 

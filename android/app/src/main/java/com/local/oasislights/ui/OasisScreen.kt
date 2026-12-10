@@ -762,7 +762,6 @@ private fun WarmthPresetStrip(selectedKelvin: Int?, onSelect: (Int) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InlineColorPad(
     currentRgb: Int,
@@ -862,16 +861,68 @@ private fun InlineColorPad(
         TextButton(onClick = { onSaveColor(draft) }, enabled = valid) {
             Text("Save color")
         }
-        if (savedColors.isNotEmpty()) {
-            Text("Saved colors", color = TextSub, fontSize = 13.sp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                savedColors.forEach { rgb ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = {
-                            update(rgb)
-                            hue = FloatArray(3).also { AndroidColor.colorToHSV(0xFF000000.toInt() or rgb, it) }[0]
-                        }) { Text(OasisConstants.formatHex(rgb), color = TextMain) }
-                        TextButton(onClick = { onRemoveSavedColor(rgb) }, modifier = Modifier.semantics { contentDescription = "Remove saved color ${OasisConstants.formatHex(rgb)}" }) { Text("×", color = TextSub) }
+        SavedColorChoices(
+            colors = savedColors,
+            selected = draft,
+            onSelect = { rgb ->
+                update(rgb)
+                val savedHsv = FloatArray(3)
+                AndroidColor.colorToHSV(0xFF000000.toInt() or rgb, savedHsv)
+                hue = savedHsv[0]
+            },
+            onRemove = onRemoveSavedColor,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SavedColorChoices(
+    colors: List<Int>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onRemove: ((Int) -> Unit)? = null,
+) {
+    if (colors.isEmpty()) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Saved colors", color = TextSub, fontSize = 13.sp)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            colors.forEach { rgb ->
+                val active = rgb == selected
+                val hex = OasisConstants.formatHex(rgb)
+                val shape = RoundedCornerShape(12.dp)
+                Row(
+                    modifier = Modifier.clip(shape).background(CardElevated)
+                        .border(1.dp, if (active) WarmGold else Hairline, shape),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = Modifier.selectable(selected = active, role = Role.RadioButton) {
+                            onSelect(rgb)
+                        }.heightIn(min = 48.dp).padding(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(20.dp).clip(CircleShape)
+                                .background(Color(0xFF000000.toInt() or rgb))
+                                .border(1.dp, TextSub, CircleShape),
+                        )
+                        Text(hex, color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                    }
+                    if (onRemove != null) {
+                        Box(
+                            modifier = Modifier.size(48.dp)
+                                .semantics { contentDescription = "Remove saved color $hex" }
+                                .clickable(role = Role.Button) { onRemove(rgb) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("\u00D7", color = TextSub, fontSize = 18.sp)
+                        }
                     }
                 }
             }
