@@ -48,6 +48,10 @@ A standalone Kotlin and Jetpack Compose (Material 3) app that talks directly to 
       <img src="docs/images/android-warmth-ambient.png" alt="Oasis Lights Android app 2400K warm white ambient backdrop and bulb grid" width="240" /><br />
       <sub><b>Warmth backdrop</b><br />OLED dark UI at 2400K with the 2×2 bulb grid</sub>
     </td>
+    <td align="center" width="33%">
+      <img src="docs/images/android-color-schedule.png" alt="Oasis Lights Android color schedule editor with time, repeat days, hex color, and brightness controls" width="240" /><br />
+      <sub><b>Color schedule editor</b><br />Set a time, choose a color, and adjust brightness</sub>
+    </td>
   </tr>
 </table>
 
