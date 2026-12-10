@@ -75,7 +75,7 @@ ESP RainMaker acknowledges `PUT /user/nodes/params` quickly (~180 ms), but the u
 To prevent sliders and toggles from snapping back to stale values during polling:
 - Both `OasisViewModel` (Android) and `OasisBridge` (`oasisd.py`) maintain a per-bulb optimistic cache with a **35-second TTL**.
 - Optimistic overrides clear early as soon as the cloud response matches the written values, or expire after 35 seconds.
-- Continuous slider and 2D color-pad drags are debounced (~160–180 ms) to avoid flooding the API while keeping UI feedback instantaneous.
+- Brightness and warmth slider changes are debounced before the app sends them. Hue and saturation changes stay in the picker until you tap Apply color.
 
 ---
 

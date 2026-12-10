@@ -24,9 +24,9 @@ Sending raw sRGB values straight to linear PWM washes out mixed colors like oran
 
 In the Android app, RGB controls include:
 
-- An inline 2D Hue × Saturation touch pad with debounced cloud updates and an OLED-dark background that shifts to match the active room color.
-- A dedicated saturation bar and a `#RRGGBB` hex field that dismisses the keyboard when you tap Apply.
-- Eight built-in swatches (Crimson, Sunset, Gold, Emerald, Cyan, Ocean, Violet, Magenta) plus a `+ Save` button to store custom hex colors locally across sessions.
+- Hue and saturation sliders preview a color before you send it to the room or an individual bulb.
+- Enter a `#RRGGBB` value for an exact match, then tap Apply color.
+- Choose from eight built-in swatches or tap Save color to keep your own presets.
 - Room-wide color control from the master card, or per-bulb color control from any bulb's bottom sheet.
 - On-device RGB schedules via ESP RainMaker's `esp.service.schedule` (`Schedule.Schedules`). Bulbs store up to 10 color and brightness schedules locally by time of day and days of the week, so they run even when your phone is offline.
 
@@ -41,16 +41,12 @@ A standalone Kotlin and Jetpack Compose (Material 3) app that talks directly to 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/images/android-rgb-color.png" alt="Oasis Lights Android app RGB color picker with 2D Hue and Saturation pad" width="240" /><br />
-      <sub><b>RGB color control</b><br />2D Hue × Saturation pad, hex input, and live backdrop</sub>
+      <img src="docs/images/android-rgb-color.png" alt="Oasis Lights Android app RGB color picker with hue and saturation sliders" width="240" /><br />
+      <sub><b>RGB color control</b><br />Hue and saturation sliders with hex input</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/images/android-warmth-ambient.png" alt="Oasis Lights Android app 2400K warm white ambient backdrop and bulb grid" width="240" /><br />
       <sub><b>Warmth backdrop</b><br />OLED dark UI at 2400K with the 2×2 bulb grid</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="docs/images/android-color-schedule.png" alt="Oasis Lights Android app on-device RGB color schedule editor" width="240" /><br />
-      <sub><b>On-device RGB schedules</b><br />Time, repeat days, color, and brightness stored on-bulb</sub>
     </td>
   </tr>
 </table>
@@ -80,7 +76,7 @@ A standard-library command-line tool to sign in, inspect RainMaker node metadata
 
 ### Android release APK
 
-1. Download the signed APK (`oasis-lights-v1.0.0.apk`) from the [GitHub Releases](https://github.com/ljohn2/oasis-lights/releases/latest) page.
+1. Download the signed APK (`oasis-lights-v1.1.0.apk`) from the [GitHub Releases](https://github.com/ljohn2/oasis-lights/releases/latest) page.
 2. Install it on your Android device (requires Android 8.0 / API 26 or newer; enable Install unknown apps if prompted).
 3. Sign in with your Oasis account email and password.
 4. Optionally, long-press your home screen, open Widgets, and add Oasis Lights for quick room presets.
@@ -126,7 +122,7 @@ Requires Python 3.10 or newer and uses only the standard library, so you do not 
 │   │   ├── MainActivity.kt
 │   │   ├── OasisViewModel.kt
 │   │   ├── data/             # OasisApi, OasisModels (RGB PWM calibration), TokenStore
-│   │   ├── ui/               # OasisScreen (2D RGB pad, hex, presets), SchedulesSection
+│   │   ├── ui/               # OasisScreen (RGB preview, hex, presets), SchedulesSection
 │   │   └── widget/           # OasisWidgetProvider (Android home screen widget)
 │   └── gradlew / gradlew.bat # Gradle 9.6.0 wrapper
 ├── docs/                     # Protocol, API, architecture, and build documentation

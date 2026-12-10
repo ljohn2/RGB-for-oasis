@@ -3,13 +3,9 @@ package com.local.oasislights.ui
 import android.graphics.Color as AndroidColor
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +26,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,15 +64,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,7 +80,6 @@ import com.local.oasislights.OasisUiState
 import com.local.oasislights.OasisViewModel
 import com.local.oasislights.data.OasisConstants
 import com.local.oasislights.data.OasisLight
-import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -80,8 +88,8 @@ private val CardSurface = Color(0xFF131317)
 private val CardElevated = Color(0xFF1A1A20)
 private val Hairline = Color(0xFF26262E)
 private val TextMain = Color(0xFFF6F6F8)
-private val TextSub = Color(0xFF9A9AA6)
-private val WarmGold = Color(0xFFFFB240)
+private val TextSub = Color(0xFFB0B0BC)
+private val WarmGold = Color(0xFFFFBF78)
 private val ErrorCoral = Color(0xFFFF6B6B)
 
 private fun kelvinToComposeColor(kelvin: Int): Color {
@@ -123,6 +131,7 @@ private fun shortBulbName(name: String, roomPrefix: String? = null): String {
 @Composable
 fun OasisRoot(vm: OasisViewModel) {
     val ui by vm.state.collectAsState()
+    MaterialTheme(colorScheme = darkColorScheme(primary = WarmGold, background = BgOled, surface = CardSurface, onSurface = TextMain)) {
     Surface(modifier = Modifier.fillMaxSize(), color = BgOled) {
         if (!ui.signedIn) {
             LoginScreen(ui = ui, onLogin = vm::login)
@@ -130,6 +139,8 @@ fun OasisRoot(vm: OasisViewModel) {
             DashboardScreen(vm = vm, ui = ui)
         }
     }
+}
+
 }
 
 @Composable
@@ -252,7 +263,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
     val roomColorRgb = if (anyOn && colorLights.isNotEmpty() && colorLights.size == onLights.size) colorLights.first() else null
 
     val targetAmbient = if (anyOn) {
-        lightDisplayColor(true, avgK, roomColorRgb).copy(alpha = (0.14f + 0.20f * (avgB / 100f)))
+        lightDisplayColor(true, avgK, roomColorRgb).copy(alpha = (0.05f + 0.07f * (avgB / 100f)))
     } else {
         Color.Transparent
     }
@@ -276,7 +287,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Header
@@ -286,11 +297,11 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 val roomTitle = remember(ui.lights) { inferRoomTitle(ui.lights) }
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         roomTitle,
                         color = TextMain,
-                        fontSize = 26.sp,
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.5).sp,
                     )
@@ -303,17 +314,16 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                                 .clip(CircleShape)
                                 .background(if (onlineCount > 0) Color(0xFF34D399) else ErrorCoral)
                         )
-                        val meta = buildString {
-                            append("$onlineCount/${ui.lights.size} online")
-                            ui.lastAckMs?.let { append(" · ${it}ms") }
-                                ?: ui.lastPollMs?.let { append(" · ${it}ms") }
-                        }
-                        Text(meta, color = TextSub, fontSize = 12.sp)
+                        Text("$onlineCount/${ui.lights.size} online", color = TextSub, fontSize = 12.sp)
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeaderChip(if (ui.loading) "…" else "Sync", onClick = { vm.refresh() })
-                    HeaderChip("Sign Out", muted = true, onClick = { vm.signOut() })
+                var menuOpen by remember { mutableStateOf(false) }
+                Box {
+                    TextButton(onClick = { menuOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("More", color = TextSub) }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Refresh lights") }, onClick = { menuOpen = false; vm.refresh() })
+                        DropdownMenuItem(text = { Text("Sign out") }, onClick = { menuOpen = false; vm.signOut() })
+                    }
                 }
             }
 
@@ -348,8 +358,9 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .background(if (sel) CardElevated else Color.Transparent)
-                            .clickable { mainTab = idx }
-                            .padding(vertical = 9.dp),
+                            .selectable(selected = sel, role = Role.Tab) { mainTab = idx }
+                            .heightIn(min = 48.dp)
+                            .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -379,7 +390,6 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
             } else {
             // Master Room Control Panel
             if (ui.lights.isNotEmpty()) {
-                val activeTint = lightDisplayColor(anyOn, avgK, roomColorRgb)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -387,7 +397,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                         .background(CardSurface.copy(alpha = 0.92f))
                         .border(
                             1.dp,
-                            if (anyOn) activeTint.copy(alpha = 0.35f) else Hairline,
+                            Hairline,
                             RoundedCornerShape(24.dp),
                         )
                         .padding(16.dp),
@@ -402,10 +412,10 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             GlowOrb(on = anyOn, brightness = avgB, kelvin = avgK, colorRgb = roomColorRgb, sizeDp = 42)
                             Column {
-                                Text("All Lights", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Room lighting", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     if (anyOn) {
-                                        "${onLights.size} on · $avgB% · ${roomColorRgb?.let(OasisConstants::formatHex) ?: "${avgK}K"}"
+                                        "${onLights.size} lights on"
                                     } else {
                                         "All off"
                                     },
@@ -417,7 +427,6 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
 
                         PowerPill(
                             isOn = anyOn,
-                            accent = activeTint,
                             onClick = { vm.setAllPower(!anyOn) },
                         )
                     }
@@ -425,7 +434,6 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     // Thick tactile brightness bar
                     BrightnessBar(
                         brightness = avgB,
-                        tint = if (anyOn) activeTint else WarmGold,
                         onChange = { vm.setAllBrightness(it) },
                     )
 
@@ -463,8 +471,8 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Bulbs", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Tap card for individual controls", color = TextSub, fontSize = 11.sp)
+                    Text("Your lights", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Tap to adjust", color = TextSub, fontSize = 11.sp)
                 }
 
                 val tileRoomPrefix = remember(ui.lights) {
@@ -512,7 +520,6 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
     if (activeLight != null) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         var bulbTab by remember(activeLight.id) { mutableIntStateOf(if (activeLight.colorRgb != null) 1 else 0) }
-        val tint = lightDisplayColor(activeLight.power, activeLight.kelvin, activeLight.colorRgb)
 
         ModalBottomSheet(
             onDismissRequest = { selectedLightId = null },
@@ -533,6 +540,8 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -551,7 +560,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                             sizeDp = 44,
                         )
                         Column {
-                            Text(activeLight.name, color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(shortBulbName(activeLight.name, inferRoomTitle(ui.lights)), color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 if (activeLight.power) {
                                     "${activeLight.brightness}% · ${activeLight.colorRgb?.let(OasisConstants::formatHex) ?: "${activeLight.kelvin}K"}"
@@ -565,14 +574,12 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     }
                     PowerPill(
                         isOn = activeLight.power,
-                        accent = tint,
                         onClick = { vm.setLightPower(activeLight, !activeLight.power) },
                     )
                 }
 
                 BrightnessBar(
                     brightness = activeLight.brightness,
-                    tint = if (activeLight.power) tint else WarmGold,
                     onChange = { vm.setLightBrightness(activeLight, it) },
                 )
 
@@ -602,96 +609,63 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
 }
 
 @Composable
-private fun HeaderChip(label: String, muted: Boolean = false, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(CardSurface)
-            .border(1.dp, Hairline, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
-    ) {
-        Text(label, color = if (muted) TextSub else TextMain, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+private fun PowerPill(isOn: Boolean, onClick: () -> Unit) {
+    Switch(checked = isOn, onCheckedChange = { onClick() },
+        modifier = Modifier.semantics { contentDescription = "Power" },
+        colors = SwitchDefaults.colors(checkedThumbColor = BgOled, checkedTrackColor = WarmGold,
+            uncheckedThumbColor = TextSub, uncheckedTrackColor = CardElevated))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LightSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float> = 0f..1f,
+    gradient: Brush? = null,
+    thumbColor: Color = WarmGold,
+    onChange: (Float) -> Unit,
+) {
+    val fraction = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+    Slider(
+        value = value,
+        onValueChange = onChange,
+        valueRange = range,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+        thumb = {
+            Box(
+                Modifier.size(22.dp).clip(CircleShape).background(thumbColor)
+                    .border(2.dp, TextMain, CircleShape),
+            )
+        },
+        track = {
+            Box(
+                Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
+                    .then(if (gradient == null) Modifier.background(Hairline) else Modifier.background(gradient)),
+            ) {
+                if (gradient == null) {
+                    Box(Modifier.fillMaxWidth(fraction).height(8.dp).background(WarmGold))
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun BrightnessBar(brightness: Int, onChange: (Int) -> Unit) {
+    Column {
+        ControlLabel("Brightness", "$brightness%")
+        LightSlider("Brightness", brightness.toFloat().coerceIn(1f, 100f), 1f..100f) {
+            onChange(it.roundToInt())
+        }
     }
 }
 
 @Composable
-private fun PowerPill(isOn: Boolean, accent: Color, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (isOn) accent else CardElevated)
-            .border(1.dp, if (isOn) Color.Transparent else Hairline, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            if (isOn) "ON" else "OFF",
-            color = if (isOn) BgOled else TextSub,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.6.sp,
-        )
-    }
-}
-
-@Composable
-private fun BrightnessBar(brightness: Int, tint: Color, onChange: (Int) -> Unit) {
-    val pct = brightness.coerceIn(1, 100)
-    val frac = pct / 100f
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(CardElevated)
-            .border(1.dp, Hairline, RoundedCornerShape(14.dp))
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    val next = ((offset.x / size.width).coerceIn(0.01f, 1f) * 100f).roundToInt().coerceIn(1, 100)
-                    onChange(next)
-                }
-            }
-            .pointerInput(Unit) {
-                detectDragGestures { change, _ ->
-                    change.consume()
-                    val next = ((change.position.x / size.width).coerceIn(0.01f, 1f) * 100f).roundToInt().coerceIn(1, 100)
-                    onChange(next)
-                }
-            }
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val fillW = size.width * frac
-            drawRoundRect(
-                brush = Brush.horizontalGradient(
-                    listOf(tint.copy(alpha = 0.55f), tint.copy(alpha = 0.92f))
-                ),
-                size = Size(fillW, size.height),
-                cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                "Brightness",
-                color = if (frac > 0.35f) BgOled.copy(alpha = 0.85f) else TextMain,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                "$pct%",
-                color = if (frac > 0.82f) BgOled else TextMain,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+private fun ControlLabel(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = TextSub, fontSize = 13.sp)
+        Text(value, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -712,8 +686,9 @@ private fun ModeSegmentedControl(selected: Int, onSelect: (Int) -> Unit) {
                     .weight(1f)
                     .clip(RoundedCornerShape(9.dp))
                     .background(if (isSel) Color(0xFF2B2B34) else Color.Transparent)
-                    .clickable { onSelect(idx) }
-                    .padding(vertical = 8.dp),
+                    .selectable(selected = isSel, role = Role.Tab) { onSelect(idx) }
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -729,105 +704,56 @@ private fun ModeSegmentedControl(selected: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 private fun KelvinSpectrumSlider(kelvin: Int, onChange: (Int) -> Unit) {
-    val clamped = kelvin.coerceIn(1000, 4000)
-    val frac = (clamped - 1000f) / 3000f
-    val gradient = remember {
-        Brush.horizontalGradient(
-            listOf(
-                Color(0xFFFF3B1F), // 1000K Red
-                Color(0xFFFF7A26), // 1800K Dusk
-                Color(0xFFFFA844), // 2400K Amber
-                Color(0xFFFFD399), // 3200K Soft
-                Color(0xFFFFF4E6), // 4000K Bright
-            )
-        )
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Temperature", color = TextSub, fontSize = 12.sp)
-            Text("${clamped}K", color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(34.dp)
-                .clip(RoundedCornerShape(17.dp))
-                .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        val f = (offset.x / size.width).coerceIn(0f, 1f)
-                        val k = (1000 + ((f * 30f).roundToInt() * 100)).coerceIn(1000, 4000)
-                        onChange(k)
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectDragGestures { change, _ ->
-                        change.consume()
-                        val f = (change.position.x / size.width).coerceIn(0f, 1f)
-                        val k = (1000 + ((f * 30f).roundToInt() * 100)).coerceIn(1000, 4000)
-                        onChange(k)
-                    }
-                }
+    Column {
+        ControlLabel("Temperature", "${kelvin} K")
+        LightSlider(
+            "Color temperature", kelvin.toFloat().coerceIn(1000f, 4000f), 1000f..4000f,
+            gradient = Brush.horizontalGradient(listOf(kelvinToComposeColor(1000), kelvinToComposeColor(4000))),
+            thumbColor = kelvinToComposeColor(kelvin),
         ) {
-            drawRoundRect(brush = gradient, cornerRadius = CornerRadius(17.dp.toPx(), 17.dp.toPx()))
-            val cx = (frac * size.width).coerceIn(16.dp.toPx(), size.width - 16.dp.toPx())
-            drawCircle(
-                color = BgOled.copy(alpha = 0.35f),
-                radius = 13.dp.toPx(),
-                center = Offset(cx, size.height / 2f),
-            )
-            drawCircle(
-                color = Color.White,
-                radius = 11.dp.toPx(),
-                center = Offset(cx, size.height / 2f),
-                style = Stroke(width = 3.dp.toPx()),
-            )
+            onChange((it / 100).roundToInt() * 100)
         }
+        ControlLabel("Warm · 1000 K", "Cool · 4000 K")
     }
 }
 
 @Composable
 private fun WarmthPresetStrip(selectedKelvin: Int?, onSelect: (Int) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        OasisConstants.WHITE_PRESETS.forEach { preset ->
-            val active = selectedKelvin != null && abs(preset.kelvin - selectedKelvin) <= 50
-            val dotColor = kelvinToComposeColor(preset.kelvin)
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(if (active) dotColor.copy(alpha = 0.22f) else CardElevated)
-                    .border(
-                        1.dp,
-                        if (active) dotColor else Hairline,
-                        RoundedCornerShape(999.dp),
-                    )
-                    .clickable { onSelect(preset.kelvin) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
-                Text(
-                    preset.name,
-                    color = if (active) TextMain else TextSub,
-                    fontSize = 12.sp,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+    var expanded by remember { mutableStateOf(false) }
+    val selected = OasisConstants.WHITE_PRESETS.firstOrNull { it.kelvin == selectedKelvin }
+    Box {
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(CardElevated)
+                .clickable(role = Role.Button) { expanded = true }
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(
+                selected?.let { kelvinToComposeColor(it.kelvin) } ?: TextSub,
+            ))
+            Text("Warmth presets", color = TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Text(selected?.name ?: "Choose", color = WarmGold, fontSize = 13.sp)
+            Text("\u2304", color = TextSub, fontSize = 18.sp)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            OasisConstants.WHITE_PRESETS.sortedBy { it.kelvin }.forEach { preset ->
+                DropdownMenuItem(
+                    text = { Text("${preset.name}  ${preset.kelvin} K") },
+                    onClick = {
+                        expanded = false
+                        onSelect(preset.kelvin)
+                    },
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InlineColorPad(
     currentRgb: Int,
@@ -836,289 +762,111 @@ private fun InlineColorPad(
     onSaveColor: (Int) -> Unit,
     onRemoveSavedColor: (Int) -> Unit,
 ) {
-    val initHsv = remember(currentRgb) {
-        FloatArray(3).also {
-            AndroidColor.colorToHSV(0xFF000000.toInt() or (currentRgb and 0xFFFFFF), it)
-        }
-    }
-    var hue by remember { mutableFloatStateOf(initHsv[0]) }
-    var sat by remember { mutableFloatStateOf(initHsv[1].coerceIn(0.15f, 1f)) }
+    var draft by remember(currentRgb) { mutableIntStateOf(currentRgb) }
     var hexInput by remember(currentRgb) { mutableStateOf(OasisConstants.formatHex(currentRgb)) }
-    val focusManager = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-
-    val parsedPreviewRgb = remember(hexInput) {
-        val cleaned = hexInput.trim().removePrefix("#")
-        if (cleaned.length == 6) cleaned.toIntOrNull(16) else null
+    var applied by remember { mutableStateOf(false) }
+    val hsv = FloatArray(3).also { AndroidColor.colorToHSV(0xFF000000.toInt() or draft, it) }
+    // Keep hue meaningful at zero saturation so white can be tinted again.
+    var hue by remember(currentRgb) { mutableFloatStateOf(hsv[0]) }
+    val focus = LocalFocusManager.current
+    fun update(rgb: Int) {
+        draft = rgb and 0xFFFFFF
+        hexInput = OasisConstants.formatHex(draft)
+        applied = false
     }
-
-    fun applyHex() {
-        parsedPreviewRgb?.let { rgb ->
-            val hsv = FloatArray(3)
-            AndroidColor.colorToHSV(0xFF000000.toInt() or rgb, hsv)
-            hue = hsv[0]
-            sat = hsv[1].coerceIn(0.05f, 1f)
-            hexInput = OasisConstants.formatHex(rgb)
-            onColorChange(rgb, true)
-            focusManager.clearFocus()
-            keyboard?.hide()
-        }
+    fun apply() {
+        val rgb = hexInput.removePrefix("#").takeIf { it.length == 6 }?.toIntOrNull(16) ?: return
+        update(rgb)
+        onColorChange(rgb, true)
+        applied = true
+        focus.clearFocus()
     }
-
-    val hueBrush = remember {
-        Brush.horizontalGradient(
-            listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
-        )
-    }
-    val satOverlay = remember {
-        Brush.verticalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.88f)))
-    }
-    val pureHueColor = remember(hue) {
-        Color(AndroidColor.HSVToColor(floatArrayOf(hue, 1f, 1f)))
-    }
-    val satBrush = remember(pureHueColor) {
-        Brush.horizontalGradient(listOf(Color.White, pureHueColor))
-    }
-
+    val valid = hexInput.removePrefix("#").let { it.length == 6 && it.toIntOrNull(16) != null }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 2D Hue (X) x Saturation (Y: top=vivid, bottom=pastel) touch pad
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(128.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, Hairline, RoundedCornerShape(16.dp))
-                .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        hue = ((offset.x / size.width).coerceIn(0f, 1f)) * 360f
-                        sat = (1f - (offset.y / size.height).coerceIn(0f, 0.95f)).coerceIn(0.05f, 1f)
-                        val rgb = AndroidColor.HSVToColor(floatArrayOf(hue, sat, 1f)) and 0xFFFFFF
-                        hexInput = OasisConstants.formatHex(rgb)
-                        onColorChange(rgb, true)
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectDragGestures { change, _ ->
-                        change.consume()
-                        hue = ((change.position.x / size.width).coerceIn(0f, 1f)) * 360f
-                        sat = (1f - (change.position.y / size.height).coerceIn(0f, 0.95f)).coerceIn(0.05f, 1f)
-                        val rgb = AndroidColor.HSVToColor(floatArrayOf(hue, sat, 1f)) and 0xFFFFFF
-                        hexInput = OasisConstants.formatHex(rgb)
-                        onColorChange(rgb, false)
-                    }
-                }
-        ) {
-            drawRect(brush = hueBrush)
-            drawRect(brush = satOverlay)
-            val cx = (hue / 360f) * size.width
-            val cy = (1f - sat) * size.height
-            drawCircle(
-                color = BgOled.copy(alpha = 0.45f),
-                radius = 13.dp.toPx(),
-                center = Offset(cx, cy),
-            )
-            drawCircle(
-                color = Color.White,
-                radius = 11.dp.toPx(),
-                center = Offset(cx, cy),
-                style = Stroke(width = 3.dp.toPx()),
-            )
-        }
-
-        // Dedicated Saturation slider bar
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Saturation", color = TextSub, fontSize = 12.sp)
-                Text("${(sat * 100).roundToInt()}%", color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF000000.toInt() or draft)).border(1.dp, TextSub, RoundedCornerShape(12.dp)))
+            Column {
+                Text(if (applied) "Color update requested" else "Preview color", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (applied) "Choose another color to preview" else "Tap Apply color to update the lights", color = TextSub, fontSize = 12.sp)
             }
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(17.dp))
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset ->
-                            sat = (offset.x / size.width).coerceIn(0.05f, 1f)
-                            val rgb = AndroidColor.HSVToColor(floatArrayOf(hue, sat, 1f)) and 0xFFFFFF
-                            hexInput = OasisConstants.formatHex(rgb)
-                            onColorChange(rgb, true)
-                        }
-                    }
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, _ ->
-                            change.consume()
-                            sat = (change.position.x / size.width).coerceIn(0.05f, 1f)
-                            val rgb = AndroidColor.HSVToColor(floatArrayOf(hue, sat, 1f)) and 0xFFFFFF
-                            hexInput = OasisConstants.formatHex(rgb)
-                            onColorChange(rgb, false)
-                        }
-                    }
+        }
+        val preview = Color(0xFF000000.toInt() or draft)
+        val pureHue = Color(AndroidColor.HSVToColor(floatArrayOf(hue, 1f, hsv[2])))
+        Column {
+            ControlLabel("Hue", "${hue.roundToInt()}\u00B0")
+            LightSlider(
+                "Hue", hue, 0f..360f,
+                gradient = Brush.horizontalGradient(listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)),
+                thumbColor = preview,
             ) {
-                drawRoundRect(brush = satBrush, cornerRadius = CornerRadius(17.dp.toPx(), 17.dp.toPx()))
-                val cx = (sat * size.width).coerceIn(16.dp.toPx(), size.width - 16.dp.toPx())
-                drawCircle(
-                    color = BgOled.copy(alpha = 0.35f),
-                    radius = 13.dp.toPx(),
-                    center = Offset(cx, size.height / 2f),
-                )
-                drawCircle(
-                    color = Color.White,
-                    radius = 11.dp.toPx(),
-                    center = Offset(cx, size.height / 2f),
-                    style = Stroke(width = 3.dp.toPx()),
-                )
+                hue = it
+                update(AndroidColor.HSVToColor(floatArrayOf(hue, hsv[1], hsv[2])))
             }
         }
-
-        // Hex color code input
+        Column {
+            ControlLabel("Saturation", "${(hsv[1] * 100).roundToInt()}%")
+            LightSlider(
+                "Color saturation", hsv[1],
+                gradient = Brush.horizontalGradient(listOf(Color(hsv[2], hsv[2], hsv[2]), pureHue)),
+                thumbColor = preview,
+            ) {
+                update(AndroidColor.HSVToColor(floatArrayOf(hue, it, hsv[2])))
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val previewColor = parsedPreviewRgb?.let { Color(0xFF000000.toInt() or it) } ?: Color(0xFF2B2B34)
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(previewColor)
-                    .border(1.5.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-            )
-            OutlinedTextField(
-                value = hexInput,
-                onValueChange = { raw ->
-                    val filtered = raw.uppercase().filter { it == '#' || it in '0'..'9' || it in 'A'..'F' }.take(7)
-                    hexInput = filtered
-                },
-                placeholder = { Text("#FF6B2B", color = TextSub, fontSize = 13.sp) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { applyHex() }),
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = WarmGold,
-                    unfocusedBorderColor = Hairline,
-                    focusedContainerColor = CardElevated,
-                    unfocusedContainerColor = CardElevated,
-                    focusedTextColor = TextMain,
-                    unfocusedTextColor = TextMain,
-                    cursorColor = WarmGold,
-                ),
-                modifier = Modifier.weight(1f),
-            )
+            OutlinedTextField(value = hexInput, onValueChange = { raw ->
+                hexInput = "#" + raw.removePrefix("#").uppercase().filter { it in "0123456789ABCDEF" }.take(6)
+                hexInput.removePrefix("#").takeIf { it.length == 6 }?.toIntOrNull(16)?.let {
+                    draft = it
+                    val changedHsv = FloatArray(3).also { v -> AndroidColor.colorToHSV(0xFF000000.toInt() or it, v) }
+                    hue = changedHsv[0]
+                }
+                applied = false
+            }, label = { Text("Hex color") }, singleLine = true, isError = !valid,
+                supportingText = if (!valid) { { Text("Enter six hexadecimal digits") } } else null,
+                textStyle = androidx.compose.ui.text.TextStyle(color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 15.sp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { apply() }),
+                shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f))
             Button(
-                onClick = { applyHex() },
-                enabled = parsedPreviewRgb != null,
+                onClick = { apply() },
+                enabled = valid,
+                modifier = Modifier.heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = WarmGold, contentColor = BgOled),
                 shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp),
             ) {
-                Text("Apply", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Apply color", fontWeight = FontWeight.SemiBold)
             }
         }
-
-        // Quick vivid color swatches + Save button
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val activeRgb = AndroidColor.HSVToColor(floatArrayOf(hue, sat, 1f)) and 0xFFFFFF
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(CardElevated)
-                    .border(1.dp, WarmGold.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
-                    .clickable {
-                        val toSave = parsedPreviewRgb ?: activeRgb
-                        onSaveColor(toSave)
-                    }
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
-            ) {
-                Text("+ Save", color = WarmGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            }
+        ControlLabel("Color presets", "")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             OasisConstants.COLOR_SWATCHES.forEach { sw ->
-                val active = (currentRgb and 0xFFFFFF) == (sw.rgb and 0xFFFFFF)
-                val c = Color(0xFF000000.toInt() or sw.rgb)
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(c)
-                        .border(
-                            width = if (active) 2.5.dp else 1.dp,
-                            color = if (active) Color.White else Color.White.copy(alpha = 0.2f),
-                            shape = CircleShape,
-                        )
-                        .clickable {
-                            val hsv = FloatArray(3)
-                            AndroidColor.colorToHSV(0xFF000000.toInt() or sw.rgb, hsv)
-                            hue = hsv[0]
-                            sat = hsv[1]
-                            hexInput = OasisConstants.formatHex(sw.rgb)
-                            onColorChange(sw.rgb, true)
-                        }
-                )
+                Box(Modifier.size(48.dp).selectable(selected = draft == sw.rgb, role = Role.RadioButton) {
+                    update(sw.rgb)
+                    hue = FloatArray(3).also { AndroidColor.colorToHSV(0xFF000000.toInt() or sw.rgb, it) }[0]
+                }.semantics { contentDescription = sw.name }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(Color(0xFF000000.toInt() or sw.rgb))
+                        .border(if (draft == sw.rgb) 3.dp else 1.dp, if (draft == sw.rgb) Color.White else Hairline, CircleShape))
+                }
             }
         }
-
-        // Saved custom colors row
+        TextButton(onClick = { onSaveColor(draft) }, enabled = valid) {
+            Text("Save color")
+        }
         if (savedColors.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Saved Colors", color = TextSub, fontSize = 11.sp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    savedColors.forEach { rgb ->
-                        val active = (currentRgb and 0xFFFFFF) == (rgb and 0xFFFFFF)
-                        val c = Color(0xFF000000.toInt() or rgb)
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (active) c.copy(alpha = 0.22f) else CardElevated)
-                                .border(1.dp, if (active) c else Hairline, RoundedCornerShape(999.dp))
-                                .clickable {
-                                    val hsv = FloatArray(3)
-                                    AndroidColor.colorToHSV(0xFF000000.toInt() or rgb, hsv)
-                                    hue = hsv[0]
-                                    sat = hsv[1].coerceIn(0.05f, 1f)
-                                    hexInput = OasisConstants.formatHex(rgb)
-                                    onColorChange(rgb, true)
-                                }
-                                .padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .background(c)
-                                    .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
-                            )
-                            Text(
-                                OasisConstants.formatHex(rgb),
-                                color = TextMain,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                "×",
-                                color = TextSub,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable { onRemoveSavedColor(rgb) }
-                                    .padding(horizontal = 4.dp),
-                            )
-                        }
+            Text("Saved colors", color = TextSub, fontSize = 13.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                savedColors.forEach { rgb ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            update(rgb)
+                            hue = FloatArray(3).also { AndroidColor.colorToHSV(0xFF000000.toInt() or rgb, it) }[0]
+                        }) { Text(OasisConstants.formatHex(rgb), color = TextMain) }
+                        TextButton(onClick = { onRemoveSavedColor(rgb) }, modifier = Modifier.semantics { contentDescription = "Remove saved color ${OasisConstants.formatHex(rgb)}" }) { Text("×", color = TextSub) }
                     }
                 }
             }
@@ -1137,7 +885,7 @@ private fun BulbTile(
     val tint = lightDisplayColor(light.power, light.kelvin, light.colorRgb)
     val bgBrush = if (light.power) {
         Brush.verticalGradient(
-            listOf(tint.copy(alpha = 0.20f), CardSurface)
+            listOf(tint.copy(alpha = 0.06f), CardSurface)
         )
     } else {
         Brush.verticalGradient(listOf(CardSurface, CardSurface))
@@ -1149,7 +897,7 @@ private fun BulbTile(
             .background(bgBrush)
             .border(
                 1.dp,
-                if (light.power) tint.copy(alpha = 0.35f) else Hairline,
+                Hairline,
                 RoundedCornerShape(20.dp),
             )
             .clickable(onClick = onOpen)
@@ -1161,29 +909,10 @@ private fun BulbTile(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(modifier = Modifier.clickable(onClick = onToggle)) {
-                GlowOrb(
-                    on = light.power,
-                    brightness = light.brightness,
-                    kelvin = light.kelvin,
-                    colorRgb = light.colorRgb,
-                    sizeDp = 38,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(if (light.power) tint.copy(alpha = 0.24f) else CardElevated)
-                    .clickable(onClick = onToggle)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    if (light.power) "ON" else "OFF",
-                    color = if (light.power) TextMain else TextSub,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            GlowOrb(on = light.power, brightness = light.brightness, kelvin = light.kelvin, colorRgb = light.colorRgb, sizeDp = 30)
+            Switch(checked = light.power, onCheckedChange = { onToggle() },
+                modifier = Modifier.semantics { contentDescription = "Power for ${shortBulbName(light.name, roomPrefix)}" },
+                colors = SwitchDefaults.colors(checkedThumbColor = BgOled, checkedTrackColor = WarmGold, uncheckedThumbColor = TextSub, uncheckedTrackColor = CardElevated))
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

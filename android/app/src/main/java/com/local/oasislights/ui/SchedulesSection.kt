@@ -60,8 +60,8 @@ private val SchCard = Color(0xFF131317)
 private val SchElevated = Color(0xFF1A1A20)
 private val SchHairline = Color(0xFF26262E)
 private val SchText = Color(0xFFF6F6F8)
-private val SchSub = Color(0xFF9A9AA6)
-private val SchGold = Color(0xFFFFB240)
+private val SchSub = Color(0xFFB0B0BC)
+private val SchGold = Color(0xFFFFBF78)
 private val SchCoral = Color(0xFFFF6B6B)
 
 private val DAY_LABELS = listOf("S", "M", "T", "W", "T", "F", "S")
@@ -157,20 +157,20 @@ fun SchedulesContent(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Pause Schedules", color = SchText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (paused) "Warmth schedules paused" else "Warmth schedules active", color = SchText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (paused) "All bulb schedules are paused" else "Schedules run automatically on the bulbs",
+                    if (paused) "Turn on to resume" else "Runs automatically on your lights",
                     color = SchSub,
                     fontSize = 12.sp,
                 )
             }
             Switch(
-                checked = paused,
-                onCheckedChange = onTogglePaused,
+                checked = !paused,
+                onCheckedChange = { onTogglePaused(!it) },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
+                    checkedThumbColor = SchBg,
                     checkedTrackColor = SchGold,
-                    uncheckedThumbColor = Color.White,
+                    uncheckedThumbColor = SchSub,
                     uncheckedTrackColor = SchHairline,
                 ),
             )
@@ -199,7 +199,7 @@ fun SchedulesContent(
                         .background(SchCard)
                         .border(
                             1.dp,
-                            if (auto.enabled && !paused) tint.copy(alpha = 0.3f) else SchHairline,
+                            SchHairline,
                             RoundedCornerShape(20.dp),
                         )
                         .clickable {
@@ -237,7 +237,7 @@ fun SchedulesContent(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             formatStartTime(auto.startTime),
-                            color = if (auto.enabled) SchText else SchSub,
+                            color = if (auto.enabled && !paused) SchText else SchSub,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -248,8 +248,8 @@ fun SchedulesContent(
                             fontSize = 12.sp,
                         )
                         Text(
-                            formatDays(auto.daysOfWeek),
-                            color = SchSub.copy(alpha = 0.8f),
+                            if (paused) "Paused" else formatDays(auto.daysOfWeek),
+                            color = SchSub,
                             fontSize = 11.sp,
                         )
                     }
@@ -258,9 +258,9 @@ fun SchedulesContent(
                         checked = auto.enabled,
                         onCheckedChange = { onToggleItem(auto.id, it) },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = SchGold,
-                            uncheckedThumbColor = Color.White,
+                            checkedThumbColor = if (paused) SchSub else SchBg,
+                            checkedTrackColor = if (paused) SchHairline else SchGold,
+                            uncheckedThumbColor = SchSub,
                             uncheckedTrackColor = SchHairline,
                         ),
                     )
@@ -282,13 +282,13 @@ fun SchedulesContent(
                     fadeDuration = 300,
                 )
             },
-            colors = ButtonDefaults.buttonColors(containerColor = SchGold, contentColor = SchBg),
+            colors = ButtonDefaults.buttonColors(containerColor = SchElevated, contentColor = SchText),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp),
         ) {
-            Text("+ Add Warmth Schedule", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("+ Add warmth schedule", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
 
         // RGB Color Schedules section (runs on-device via RainMaker Schedule.Schedules)
@@ -298,8 +298,8 @@ fun SchedulesContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("RGB Color Schedules", color = SchText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text("${colorSchedules.size}/10 on-bulb", color = SchSub, fontSize = 11.sp)
+            Text("Color schedules", color = SchText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("${colorSchedules.size} of 10 used", color = SchSub, fontSize = 11.sp)
         }
 
         if (colorSchedules.isEmpty()) {
@@ -324,7 +324,7 @@ fun SchedulesContent(
                         .background(SchCard)
                         .border(
                             1.dp,
-                            if (cs.enabled) tint.copy(alpha = 0.45f) else SchHairline,
+                            SchHairline,
                             RoundedCornerShape(20.dp),
                         )
                         .clickable {
@@ -372,7 +372,7 @@ fun SchedulesContent(
                         )
                         Text(
                             formatDays(cs.daysOfWeek),
-                            color = SchSub.copy(alpha = 0.8f),
+                            color = SchSub,
                             fontSize = 11.sp,
                         )
                     }
@@ -381,9 +381,9 @@ fun SchedulesContent(
                         checked = cs.enabled,
                         onCheckedChange = { onToggleColorSchedule(cs.id, it) },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = tint,
-                            uncheckedThumbColor = Color.White,
+                            checkedThumbColor = SchBg,
+                            checkedTrackColor = SchGold,
+                            uncheckedThumbColor = SchSub,
                             uncheckedTrackColor = SchHairline,
                         ),
                     )
@@ -413,7 +413,7 @@ fun SchedulesContent(
                 .height(48.dp)
                 .border(1.dp, SchHairline, RoundedCornerShape(16.dp)),
         ) {
-            Text("+ Add Color Schedule", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text("+ Add color schedule", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
     }
 
@@ -468,6 +468,7 @@ private fun ColorScheduleEditorSheet(
     var colorRgb by remember(initial.id) { mutableIntStateOf(initial.colorRgb and 0xFFFFFF) }
     var hexText by remember(initial.id) { mutableStateOf(OasisConstants.formatHex(initial.colorRgb)) }
 
+    val validHex = hexText.removePrefix("#").let { it.length == 6 && it.toIntOrNull(16) != null }
     val activeColor = Color(0xFF000000.toInt() or colorRgb)
 
     ModalBottomSheet(
@@ -500,7 +501,7 @@ private fun ColorScheduleEditorSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (isNew) "New Color Schedule" else "Edit Color Schedule",
+                    if (isNew) "New color schedule" else "Edit color schedule",
                     color = SchText,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -546,12 +547,9 @@ private fun ColorScheduleEditorSheet(
                         StepPill(if (isPm) "AM" else "PM") { minutes = (minutes + 720) % 1440 }
                     }
                 }
-                Slider(
-                    value = minutes.toFloat(),
-                    onValueChange = { minutes = ((it / 5f).roundToInt() * 5).coerceIn(0, 1435) },
-                    valueRange = 0f..1435f,
-                    colors = SliderDefaults.colors(thumbColor = activeColor, activeTrackColor = activeColor),
-                )
+                LightSlider("Schedule time", minutes.toFloat().coerceAtMost(1435f), 0f..1435f) {
+                    minutes = ((it / 5f).roundToInt() * 5).coerceIn(0, 1435)
+                }
             }
 
             // Repeat days
@@ -564,7 +562,7 @@ private fun ColorScheduleEditorSheet(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(if (active) activeColor else SchElevated)
+                                .background(if (active) SchGold else SchElevated)
                                 .border(1.dp, if (active) Color.Transparent else SchHairline, CircleShape)
                                 .clickable {
                                     val toggled = daysMask xor (1 shl idx)
@@ -623,18 +621,20 @@ private fun ColorScheduleEditorSheet(
                     OutlinedTextField(
                         value = hexText,
                         onValueChange = { raw ->
-                            val filtered = raw.uppercase().filter { it == '#' || it in '0'..'9' || it in 'A'..'F' }.take(7)
+                            val filtered = "#" + raw.removePrefix("#").uppercase().filter { it in "0123456789ABCDEF" }.take(6)
                             hexText = filtered
                             val clean = filtered.removePrefix("#")
                             if (clean.length == 6) {
                                 clean.toIntOrNull(16)?.let { colorRgb = it }
                             }
                         },
+                        label = { Text("Hex color") },
+                        isError = !validHex,
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = activeColor,
-                            unfocusedBorderColor = SchHairline,
+                            focusedBorderColor = SchGold,
+                            unfocusedBorderColor = SchSub,
                             focusedContainerColor = SchElevated,
                             unfocusedContainerColor = SchElevated,
                             focusedTextColor = SchText,
@@ -651,15 +651,13 @@ private fun ColorScheduleEditorSheet(
                     Text("Brightness", color = SchSub, fontSize = 12.sp)
                     Text("$brightness%", color = SchText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Slider(
-                    value = brightness.toFloat(),
-                    onValueChange = { brightness = it.roundToInt().coerceIn(1, 100) },
-                    valueRange = 1f..100f,
-                    colors = SliderDefaults.colors(thumbColor = activeColor, activeTrackColor = activeColor),
-                )
+                LightSlider("Schedule brightness", brightness.toFloat(), 1f..100f) {
+                    brightness = it.roundToInt().coerceIn(1, 100)
+                }
             }
 
             Button(
+                enabled = validHex,
                 onClick = {
                     onSave(
                         initial.copy(
@@ -676,7 +674,7 @@ private fun ColorScheduleEditorSheet(
                     .fillMaxWidth()
                     .height(50.dp),
             ) {
-                Text("Save Color Schedule", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Save color schedule", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
     }
