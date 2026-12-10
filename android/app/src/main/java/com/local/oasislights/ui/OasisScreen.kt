@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
@@ -78,19 +80,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.local.oasislights.OasisUiState
 import com.local.oasislights.OasisViewModel
+import com.local.oasislights.data.ColorSwatch
 import com.local.oasislights.data.OasisConstants
 import com.local.oasislights.data.OasisLight
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-private val BgOled = Color(0xFF070709)
-private val CardSurface = Color(0xFF131317)
-private val CardElevated = Color(0xFF1A1A20)
-private val Hairline = Color(0xFF26262E)
-private val TextMain = Color(0xFFF6F6F8)
-private val TextSub = Color(0xFFB0B0BC)
-private val WarmGold = Color(0xFFFFBF78)
-private val ErrorCoral = Color(0xFFFF6B6B)
+internal val BgOled = Color(0xFF070709)
+internal val CardSurface = Color(0xFF131317)
+internal val CardElevated = Color(0xFF1A1A20)
+internal val Hairline = Color(0xFF26262E)
+internal val TextMain = Color(0xFFF6F6F8)
+internal val TextSub = Color(0xFFB0B0BC)
+internal val WarmGold = Color(0xFFFFBF78)
+internal val ErrorCoral = Color(0xFFFF6B6B)
 
 private fun kelvinToComposeColor(kelvin: Int): Color {
     val t = ((kelvin - 1000) / 3000f).coerceIn(0f, 1f)
@@ -340,38 +343,8 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                 }
             }
 
-            // Top-level Lights | Schedules switcher
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(CardSurface)
-                    .border(1.dp, Hairline, RoundedCornerShape(14.dp))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                val totalScheds = ui.automations.size + ui.colorSchedules.size
-                listOf("Lights", "Schedules ($totalScheds)").forEachIndexed { idx, label ->
-                    val sel = mainTab == idx
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (sel) CardElevated else Color.Transparent)
-                            .selectable(selected = sel, role = Role.Tab) { mainTab = idx }
-                            .heightIn(min = 48.dp)
-                            .padding(vertical = 12.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            label,
-                            color = if (sel) TextMain else TextSub,
-                            fontSize = 13.sp,
-                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
-                        )
-                    }
-                }
-            }
+            val scheduleCount = ui.automations.size + ui.colorSchedules.size
+            SegmentedControl(listOf("Lights", "Schedules ($scheduleCount)"), mainTab) { mainTab = it }
 
             if (mainTab == 1) {
                 SchedulesContent(
@@ -425,9 +398,10 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                             }
                         }
 
-                        PowerPill(
-                            isOn = anyOn,
-                            onClick = { vm.setAllPower(!anyOn) },
+                        OasisSwitch(
+                            label = "Room power",
+                            checked = anyOn,
+                            onChange = vm::setAllPower,
                         )
                     }
 
@@ -438,7 +412,8 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     )
 
                     // Segmented Warmth | Color switcher
-                    ModeSegmentedControl(
+                    SegmentedControl(
+                        labels = listOf("Warmth", "Color"),
                         selected = roomTab,
                         onSelect = { roomTab = it },
                     )
@@ -524,17 +499,8 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
         ModalBottomSheet(
             onDismissRequest = { selectedLightId = null },
             sheetState = sheetState,
-            containerColor = Color(0xFF141419),
-            dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(vertical = 12.dp)
-                        .width(38.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(Hairline)
-                )
-            },
+            containerColor = CardSurface,
+            dragHandle = { SheetHandle() },
         ) {
             Column(
                 modifier = Modifier
@@ -551,7 +517,11 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         GlowOrb(
                             on = activeLight.power,
                             brightness = activeLight.brightness,
@@ -560,10 +530,14 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                             sizeDp = 44,
                         )
                         Column {
-                            Text(shortBulbName(activeLight.name, inferRoomTitle(ui.lights)), color = TextMain, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                shortBulbName(activeLight.name, inferRoomTitle(ui.lights)),
+                                color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
                             Text(
                                 if (activeLight.power) {
-                                    "${activeLight.brightness}% · ${activeLight.colorRgb?.let(OasisConstants::formatHex) ?: "${activeLight.kelvin}K"}"
+                                    "${activeLight.brightness}% · ${activeLight.colorRgb?.let(OasisConstants::formatHex) ?: "${activeLight.kelvin} K"}"
                                 } else {
                                     "Off"
                                 },
@@ -572,10 +546,14 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                             )
                         }
                     }
-                    PowerPill(
-                        isOn = activeLight.power,
-                        onClick = { vm.setLightPower(activeLight, !activeLight.power) },
+                    OasisSwitch(
+                        label = "Bulb power",
+                        checked = activeLight.power,
+                        onChange = { vm.setLightPower(activeLight, it) },
                     )
+                    TextButton(onClick = { selectedLightId = null }) {
+                        Text("Done")
+                    }
                 }
 
                 BrightnessBar(
@@ -583,7 +561,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     onChange = { vm.setLightBrightness(activeLight, it) },
                 )
 
-                ModeSegmentedControl(selected = bulbTab, onSelect = { bulbTab = it })
+                SegmentedControl(listOf("Warmth", "Color"), selected = bulbTab, onSelect = { bulbTab = it })
 
                 if (bulbTab == 0) {
                     KelvinSpectrumSlider(
@@ -609,11 +587,26 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
 }
 
 @Composable
-private fun PowerPill(isOn: Boolean, onClick: () -> Unit) {
-    Switch(checked = isOn, onCheckedChange = { onClick() },
-        modifier = Modifier.semantics { contentDescription = "Power" },
-        colors = SwitchDefaults.colors(checkedThumbColor = BgOled, checkedTrackColor = WarmGold,
-            uncheckedThumbColor = TextSub, uncheckedTrackColor = CardElevated))
+internal fun SheetHandle() {
+    Box(
+        Modifier.padding(vertical = 12.dp).width(38.dp).height(4.dp)
+            .clip(CircleShape).background(TextSub.copy(alpha = 0.35f)),
+    )
+}
+
+@Composable
+internal fun OasisSwitch(label: String, checked: Boolean, muted: Boolean = false, onChange: (Boolean) -> Unit) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onChange,
+        modifier = Modifier.semantics { contentDescription = label },
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = if (muted) TextSub else BgOled,
+            checkedTrackColor = if (muted) Hairline else WarmGold,
+            uncheckedThumbColor = TextSub,
+            uncheckedTrackColor = CardElevated,
+        ),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -662,7 +655,7 @@ private fun BrightnessBar(brightness: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun ControlLabel(label: String, value: String) {
+internal fun ControlLabel(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, color = TextSub, fontSize = 13.sp)
         Text(value, color = TextMain, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -670,7 +663,7 @@ private fun ControlLabel(label: String, value: String) {
 }
 
 @Composable
-private fun ModeSegmentedControl(selected: Int, onSelect: (Int) -> Unit) {
+internal fun SegmentedControl(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -679,7 +672,7 @@ private fun ModeSegmentedControl(selected: Int, onSelect: (Int) -> Unit) {
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        listOf("Warmth", "Color").forEachIndexed { idx, label ->
+        labels.forEachIndexed { idx, label ->
             val isSel = selected == idx
             Box(
                 modifier = Modifier
@@ -703,7 +696,7 @@ private fun ModeSegmentedControl(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-private fun KelvinSpectrumSlider(kelvin: Int, onChange: (Int) -> Unit) {
+internal fun KelvinSpectrumSlider(kelvin: Int, onChange: (Int) -> Unit) {
     Column {
         ControlLabel("Temperature", "${kelvin} K")
         LightSlider(
@@ -713,7 +706,10 @@ private fun KelvinSpectrumSlider(kelvin: Int, onChange: (Int) -> Unit) {
         ) {
             onChange((it / 100).roundToInt() * 100)
         }
-        ControlLabel("Warm · 1000 K", "Cool · 4000 K")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Warm \u00B7 1000 K", color = TextSub, fontSize = 13.sp)
+            Text("Cool \u00B7 4000 K", color = TextSub, fontSize = 13.sp)
+        }
     }
 }
 
@@ -721,7 +717,8 @@ private fun KelvinSpectrumSlider(kelvin: Int, onChange: (Int) -> Unit) {
 private fun WarmthPresetStrip(selectedKelvin: Int?, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val selected = OasisConstants.WHITE_PRESETS.firstOrNull { it.kelvin == selectedKelvin }
-    Box {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val menuWidth = maxWidth
         Row(
             modifier = Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
@@ -737,12 +734,24 @@ private fun WarmthPresetStrip(selectedKelvin: Int?, onSelect: (Int) -> Unit) {
             ))
             Text("Warmth presets", color = TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Text(selected?.name ?: "Choose", color = WarmGold, fontSize = 13.sp)
-            Text("\u2304", color = TextSub, fontSize = 18.sp)
+            Text(if (expanded) "\u2303" else "\u2304", color = TextSub, fontSize = 18.sp)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.width(menuWidth).heightIn(max = 280.dp),
+        ) {
             OasisConstants.WHITE_PRESETS.sortedBy { it.kelvin }.forEach { preset ->
+                val active = preset.kelvin == selectedKelvin
                 DropdownMenuItem(
-                    text = { Text("${preset.name}  ${preset.kelvin} K") },
+                    text = { Text(preset.name, color = if (active) WarmGold else TextMain) },
+                    leadingIcon = {
+                        Box(Modifier.size(12.dp).clip(CircleShape).background(kelvinToComposeColor(preset.kelvin)))
+                    },
+                    trailingIcon = {
+                        Text(if (active) "\u2713  ${preset.kelvin} K" else "${preset.kelvin} K", color = TextSub)
+                    },
+                    modifier = Modifier.semantics { this.selected = active },
                     onClick = {
                         expanded = false
                         onSelect(preset.kelvin)
@@ -842,17 +851,13 @@ private fun InlineColorPad(
                 Text("Apply color", fontWeight = FontWeight.SemiBold)
             }
         }
-        ControlLabel("Color presets", "")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            OasisConstants.COLOR_SWATCHES.forEach { sw ->
-                Box(Modifier.size(48.dp).selectable(selected = draft == sw.rgb, role = Role.RadioButton) {
-                    update(sw.rgb)
-                    hue = FloatArray(3).also { AndroidColor.colorToHSV(0xFF000000.toInt() or sw.rgb, it) }[0]
-                }.semantics { contentDescription = sw.name }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(32.dp).clip(CircleShape).background(Color(0xFF000000.toInt() or sw.rgb))
-                        .border(if (draft == sw.rgb) 3.dp else 1.dp, if (draft == sw.rgb) Color.White else Hairline, CircleShape))
-                }
-            }
+        val selectedPreset = OasisConstants.COLOR_SWATCHES.firstOrNull { it.rgb == draft }
+        ControlLabel("Color presets", selectedPreset?.name.orEmpty())
+        ColorSwatchGrid(OasisConstants.COLOR_SWATCHES, draft) { rgb ->
+            update(rgb)
+            val swatchHsv = FloatArray(3)
+            AndroidColor.colorToHSV(0xFF000000.toInt() or rgb, swatchHsv)
+            hue = swatchHsv[0]
         }
         TextButton(onClick = { onSaveColor(draft) }, enabled = valid) {
             Text("Save color")
@@ -869,6 +874,32 @@ private fun InlineColorPad(
                         TextButton(onClick = { onRemoveSavedColor(rgb) }, modifier = Modifier.semantics { contentDescription = "Remove saved color ${OasisConstants.formatHex(rgb)}" }) { Text("×", color = TextSub) }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ColorSwatchGrid(swatches: List<ColorSwatch>, selected: Int, onSelect: (Int) -> Unit) {
+    Column {
+        swatches.chunked(4).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
+                row.forEach { swatch ->
+                    val active = selected == swatch.rgb
+                    Box(
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            .selectable(selected = active, role = Role.RadioButton) { onSelect(swatch.rgb) }
+                            .semantics { contentDescription = swatch.name },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape)
+                                .background(Color(0xFF000000.toInt() or swatch.rgb))
+                                .border(if (active) 3.dp else 1.dp, if (active) Color.White else Hairline, CircleShape),
+                        )
+                    }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -910,9 +941,7 @@ private fun BulbTile(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             GlowOrb(on = light.power, brightness = light.brightness, kelvin = light.kelvin, colorRgb = light.colorRgb, sizeDp = 30)
-            Switch(checked = light.power, onCheckedChange = { onToggle() },
-                modifier = Modifier.semantics { contentDescription = "Power for ${shortBulbName(light.name, roomPrefix)}" },
-                colors = SwitchDefaults.colors(checkedThumbColor = BgOled, checkedTrackColor = WarmGold, uncheckedThumbColor = TextSub, uncheckedTrackColor = CardElevated))
+            OasisSwitch("Power for ${shortBulbName(light.name, roomPrefix)}", light.power) { onToggle() }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -929,7 +958,7 @@ private fun BulbTile(
                 !light.power -> "Off"
                 light.syncing -> "${light.brightness}% · Syncing…"
                 light.colorRgb != null -> "${light.brightness}% · ${OasisConstants.formatHex(light.colorRgb)}"
-                else -> "${light.brightness}% · ${light.kelvin}K"
+                else -> "${light.brightness}% · ${light.kelvin} K"
             }
             Text(
                 status,

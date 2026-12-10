@@ -41,15 +41,15 @@ A standalone Kotlin and Jetpack Compose (Material 3) app that talks directly to 
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/images/android-rgb-color-v1.1.0.png" alt="Oasis Lights Android app RGB color picker with hue and saturation sliders" width="240" /><br />
+      <img src="docs/images/android-rgb-color-v1.1.1.png" alt="Oasis Lights Android app RGB color picker with hue and saturation sliders" width="240" /><br />
       <sub><b>RGB color control</b><br />Hue and saturation sliders with hex input</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/android-warmth-ambient-v1.1.0.png" alt="Oasis Lights Android app 2400K warm white ambient backdrop and bulb grid" width="240" /><br />
+      <img src="docs/images/android-warmth-ambient-v1.1.1.png" alt="Oasis Lights Android app 2400K warm white ambient backdrop and bulb grid" width="240" /><br />
       <sub><b>Warmth backdrop</b><br />Temperature slider, warmth presets, and individual lights</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/android-color-schedule.png" alt="Oasis Lights Android color schedule editor with time, repeat days, hex color, and brightness controls" width="240" /><br />
+      <img src="docs/images/android-color-schedule-v1.1.1.png" alt="Oasis Lights Android color schedule editor with time, repeat days, hex color, and brightness controls" width="240" /><br />
       <sub><b>Color schedule editor</b><br />Set a time, choose a color, and adjust brightness</sub>
     </td>
   </tr>
@@ -80,7 +80,7 @@ A standard-library command-line tool to sign in, inspect RainMaker node metadata
 
 ### Android release APK
 
-1. Download the signed APK (`oasis-lights-v1.1.0.apk`) from the [GitHub Releases](https://github.com/ljohn2/oasis-lights/releases/latest) page.
+1. Download the signed APK (`oasis-lights-v1.1.1.apk`) from the [GitHub Releases](https://github.com/ljohn2/oasis-lights/releases/latest) page.
 2. Install it on your Android device (requires Android 8.0 / API 26 or newer; enable Install unknown apps if prompted).
 3. Sign in with your Oasis account email and password.
 4. Optionally, long-press your home screen, open Widgets, and add Oasis Lights for quick room presets.

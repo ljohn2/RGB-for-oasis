@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,10 +26,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,9 +40,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.local.oasislights.data.ColorSwatch
 import com.local.oasislights.data.AutomationStartTime
 import com.local.oasislights.data.OasisAutomation
 import com.local.oasislights.data.OasisColorSchedule
@@ -55,17 +57,9 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-private val SchBg = Color(0xFF070709)
-private val SchCard = Color(0xFF131317)
-private val SchElevated = Color(0xFF1A1A20)
-private val SchHairline = Color(0xFF26262E)
-private val SchText = Color(0xFFF6F6F8)
-private val SchSub = Color(0xFFB0B0BC)
-private val SchGold = Color(0xFFFFBF78)
-private val SchCoral = Color(0xFFFF6B6B)
 
-private val DAY_LABELS = listOf("S", "M", "T", "W", "T", "F", "S")
-private val DAY_NAMES = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+private val DAY_LABELS = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+private val FULL_DAY_NAMES = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 private val FADE_OPTIONS = listOf(
     0 to "Instant",
     60 to "1m",
@@ -114,7 +108,7 @@ private fun formatDays(mask: Int): String {
     if (mask == 0) return "No days"
     if (mask == 0b0111110) return "Weekdays"
     if (mask == 0b1000001) return "Weekends"
-    return (0..6).filter { (mask and (1 shl it)) != 0 }.joinToString(", ") { DAY_NAMES[it] }
+    return (0..6).filter { (mask and (1 shl it)) != 0 }.joinToString(", ") { DAY_LABELS[it] }
 }
 
 private fun formatFade(sec: Int): String {
@@ -150,29 +144,24 @@ fun SchedulesContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(SchCard)
-                .border(1.dp, if (paused) SchGold.copy(alpha = 0.45f) else SchHairline, RoundedCornerShape(20.dp))
+                .background(CardSurface)
+                .border(1.dp, if (paused) WarmGold.copy(alpha = 0.45f) else Hairline, RoundedCornerShape(20.dp))
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(if (paused) "Warmth schedules paused" else "Warmth schedules active", color = SchText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (paused) "Warmth schedules paused" else "Warmth schedules active", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     if (paused) "Turn on to resume" else "Runs automatically on your lights",
-                    color = SchSub,
+                    color = TextSub,
                     fontSize = 12.sp,
                 )
             }
-            Switch(
+            OasisSwitch(
+                label = "Warmth schedules",
                 checked = !paused,
-                onCheckedChange = { onTogglePaused(!it) },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = SchBg,
-                    checkedTrackColor = SchGold,
-                    uncheckedThumbColor = SchSub,
-                    uncheckedTrackColor = SchHairline,
-                ),
+                onChange = { onTogglePaused(!it) },
             )
         }
 
@@ -181,12 +170,12 @@ fun SchedulesContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
-                    .background(SchCard)
-                    .border(1.dp, SchHairline, RoundedCornerShape(20.dp))
+                    .background(CardSurface)
+                    .border(1.dp, Hairline, RoundedCornerShape(20.dp))
                     .padding(vertical = 32.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("No scheduled automations yet", color = SchSub, fontSize = 14.sp)
+                Text("No scheduled automations yet", color = TextSub, fontSize = 14.sp)
             }
         } else {
             automations.forEach { auto ->
@@ -196,10 +185,10 @@ fun SchedulesContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(SchCard)
+                        .background(CardSurface)
                         .border(
                             1.dp,
-                            SchHairline,
+                            Hairline,
                             RoundedCornerShape(20.dp),
                         )
                         .clickable {
@@ -237,32 +226,28 @@ fun SchedulesContent(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             formatStartTime(auto.startTime),
-                            color = if (auto.enabled && !paused) SchText else SchSub,
+                            color = if (auto.enabled && !paused) TextMain else TextSub,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        val target = if (isOff) "Turn Off" else "${auto.brightness}% · ${auto.temperature}K"
+                        val target = if (isOff) "Turn Off" else "${auto.brightness}% · ${auto.temperature} K"
                         Text(
                             "$target · ${formatFade(auto.fadeDuration)}",
-                            color = SchSub,
+                            color = TextSub,
                             fontSize = 12.sp,
                         )
                         Text(
                             if (paused) "Paused" else formatDays(auto.daysOfWeek),
-                            color = SchSub,
+                            color = TextSub,
                             fontSize = 11.sp,
                         )
                     }
 
-                    Switch(
+                    OasisSwitch(
+                        label = "Warmth schedule ${formatStartTime(auto.startTime)}",
                         checked = auto.enabled,
-                        onCheckedChange = { onToggleItem(auto.id, it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = if (paused) SchSub else SchBg,
-                            checkedTrackColor = if (paused) SchHairline else SchGold,
-                            uncheckedThumbColor = SchSub,
-                            uncheckedTrackColor = SchHairline,
-                        ),
+                        muted = paused,
+                        onChange = { onToggleItem(auto.id, it) },
                     )
                 }
             }
@@ -282,7 +267,7 @@ fun SchedulesContent(
                     fadeDuration = 300,
                 )
             },
-            colors = ButtonDefaults.buttonColors(containerColor = SchElevated, contentColor = SchText),
+            colors = ButtonDefaults.buttonColors(containerColor = CardElevated, contentColor = TextMain),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -298,8 +283,8 @@ fun SchedulesContent(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Color schedules", color = SchText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text("${colorSchedules.size} of 10 used", color = SchSub, fontSize = 11.sp)
+            Text("Color schedules", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text("${colorSchedules.size} of 10 used", color = TextSub, fontSize = 11.sp)
         }
 
         if (colorSchedules.isEmpty()) {
@@ -307,12 +292,12 @@ fun SchedulesContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(SchCard)
-                    .border(1.dp, SchHairline, RoundedCornerShape(18.dp))
+                    .background(CardSurface)
+                    .border(1.dp, Hairline, RoundedCornerShape(18.dp))
                     .padding(vertical = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("No RGB color schedules yet", color = SchSub, fontSize = 13.sp)
+                Text("No RGB color schedules yet", color = TextSub, fontSize = 13.sp)
             }
         } else {
             colorSchedules.forEach { cs ->
@@ -321,10 +306,10 @@ fun SchedulesContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(20.dp))
-                        .background(SchCard)
+                        .background(CardSurface)
                         .border(
                             1.dp,
-                            SchHairline,
+                            Hairline,
                             RoundedCornerShape(20.dp),
                         )
                         .clickable {
@@ -361,31 +346,26 @@ fun SchedulesContent(
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             formatStartTime(AutomationStartTime(type = "fixed", minutes = cs.minutes)),
-                            color = if (cs.enabled) SchText else SchSub,
+                            color = if (cs.enabled) TextMain else TextSub,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
                             "${cs.brightness}% · ${OasisConstants.formatHex(cs.colorRgb)}",
-                            color = SchSub,
+                            color = TextSub,
                             fontSize = 12.sp,
                         )
                         Text(
                             formatDays(cs.daysOfWeek),
-                            color = SchSub,
+                            color = TextSub,
                             fontSize = 11.sp,
                         )
                     }
 
-                    Switch(
+                    OasisSwitch(
+                        label = "Color schedule ${formatStartTime(AutomationStartTime(minutes = cs.minutes, type = "fixed"))}",
                         checked = cs.enabled,
-                        onCheckedChange = { onToggleColorSchedule(cs.id, it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = SchBg,
-                            checkedTrackColor = SchGold,
-                            uncheckedThumbColor = SchSub,
-                            uncheckedTrackColor = SchHairline,
-                        ),
+                        onChange = { onToggleColorSchedule(cs.id, it) },
                     )
                 }
             }
@@ -406,12 +386,12 @@ fun SchedulesContent(
                 )
             },
             enabled = colorSchedules.size < 10,
-            colors = ButtonDefaults.buttonColors(containerColor = SchElevated, contentColor = SchText),
+            colors = ButtonDefaults.buttonColors(containerColor = CardElevated, contentColor = TextMain),
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .border(1.dp, SchHairline, RoundedCornerShape(16.dp)),
+                .border(1.dp, Hairline, RoundedCornerShape(16.dp)),
         ) {
             Text("+ Add color schedule", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
@@ -474,17 +454,8 @@ private fun ColorScheduleEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF141419),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .width(38.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(SchHairline)
-            )
-        },
+        containerColor = CardSurface,
+        dragHandle = { SheetHandle() },
     ) {
         Column(
             modifier = Modifier
@@ -502,109 +473,29 @@ private fun ColorScheduleEditorSheet(
             ) {
                 Text(
                     if (isNew) "New color schedule" else "Edit color schedule",
-                    color = SchText,
+                    color = TextMain,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 if (!isNew) {
                     TextButton(onClick = onDelete) {
-                        Text("Delete", color = SchCoral, fontWeight = FontWeight.SemiBold)
+                        Text("Delete", color = ErrorCoral, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
 
-            // Time picker
-            val h24 = minutes / 60
-            val min = minutes % 60
-            val isPm = h24 >= 12
-            val h12 = when {
-                h24 == 0 -> 12
-                h24 > 12 -> h24 - 12
-                else -> h24
-            }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(SchElevated)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        String.format("%d:%02d %s", h12, min, if (isPm) "PM" else "AM"),
-                        color = SchText,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StepPill("-15m") { minutes = (minutes - 15 + 1440) % 1440 }
-                        StepPill("+15m") { minutes = (minutes + 15) % 1440 }
-                        StepPill(if (isPm) "AM" else "PM") { minutes = (minutes + 720) % 1440 }
-                    }
-                }
-                LightSlider("Schedule time", minutes.toFloat().coerceAtMost(1435f), 0f..1435f) {
-                    minutes = ((it / 5f).roundToInt() * 5).coerceIn(0, 1435)
-                }
-            }
-
-            // Repeat days
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Repeat", color = SchSub, fontSize = 12.sp)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    DAY_LABELS.forEachIndexed { idx, lbl ->
-                        val active = (daysMask and (1 shl idx)) != 0
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(if (active) SchGold else SchElevated)
-                                .border(1.dp, if (active) Color.Transparent else SchHairline, CircleShape)
-                                .clickable {
-                                    val toggled = daysMask xor (1 shl idx)
-                                    if (toggled != 0) daysMask = toggled
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(lbl, color = if (active) SchBg else SchSub, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
+            ScheduleTimeControls(minutes) { minutes = it }
+            RepeatDays(daysMask) { daysMask = it }
 
             // Color selection (Saved Colors + Built-in Swatches + Hex)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Color", color = SchSub, fontSize = 12.sp)
-                val allOptions = (savedColors + OasisConstants.COLOR_SWATCHES.map { it.rgb }).distinct()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    allOptions.forEach { rgb ->
-                        val sel = (colorRgb and 0xFFFFFF) == (rgb and 0xFFFFFF)
-                        val c = Color(0xFF000000.toInt() or rgb)
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(c)
-                                .border(
-                                    width = if (sel) 2.5.dp else 1.dp,
-                                    color = if (sel) Color.White else Color.White.copy(alpha = 0.25f),
-                                    shape = CircleShape,
-                                )
-                                .clickable {
-                                    colorRgb = rgb
-                                    hexText = OasisConstants.formatHex(rgb)
-                                }
-                        )
-                    }
+                Text("Color", color = TextSub, fontSize = 12.sp)
+                val swatches = (OasisConstants.COLOR_SWATCHES + savedColors.map {
+                    ColorSwatch(OasisConstants.formatHex(it), it)
+                }).distinctBy { it.rgb }
+                ColorSwatchGrid(swatches, colorRgb) { rgb ->
+                    colorRgb = rgb
+                    hexText = OasisConstants.formatHex(rgb)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -633,12 +524,12 @@ private fun ColorScheduleEditorSheet(
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = SchGold,
-                            unfocusedBorderColor = SchSub,
-                            focusedContainerColor = SchElevated,
-                            unfocusedContainerColor = SchElevated,
-                            focusedTextColor = SchText,
-                            unfocusedTextColor = SchText,
+                            focusedBorderColor = WarmGold,
+                            unfocusedBorderColor = TextSub,
+                            focusedContainerColor = CardElevated,
+                            unfocusedContainerColor = CardElevated,
+                            focusedTextColor = TextMain,
+                            unfocusedTextColor = TextMain,
                         ),
                         modifier = Modifier.weight(1f),
                     )
@@ -648,8 +539,8 @@ private fun ColorScheduleEditorSheet(
             // Brightness
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Brightness", color = SchSub, fontSize = 12.sp)
-                    Text("$brightness%", color = SchText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Brightness", color = TextSub, fontSize = 12.sp)
+                    Text("$brightness%", color = TextMain, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 LightSlider("Schedule brightness", brightness.toFloat(), 1f..100f) {
                     brightness = it.roundToInt().coerceIn(1, 100)
@@ -668,7 +559,7 @@ private fun ColorScheduleEditorSheet(
                         )
                     )
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = SchGold, contentColor = SchBg),
+                colors = ButtonDefaults.buttonColors(containerColor = WarmGold, contentColor = BgOled),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -701,17 +592,8 @@ private fun ScheduleEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFF141419),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 12.dp)
-                    .width(38.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(SchHairline)
-            )
-        },
+        containerColor = CardSurface,
+        dragHandle = { SheetHandle() },
     ) {
         Column(
             modifier = Modifier
@@ -728,189 +610,62 @@ private fun ScheduleEditorSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (isNew) "New Schedule" else "Edit Schedule",
-                    color = SchText,
+                    if (isNew) "New warmth schedule" else "Edit warmth schedule",
+                    color = TextMain,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 if (!isNew) {
                     TextButton(onClick = onDelete) {
-                        Text("Delete", color = SchCoral, fontWeight = FontWeight.SemiBold)
+                        Text("Delete", color = ErrorCoral, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
 
-            // Trigger type selector
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(SchElevated)
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                listOf("fixed" to "Time", "sunrise" to "Sunrise", "sunset" to "Sunset").forEach { (key, label) ->
-                    val sel = triggerType == key
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(if (sel) Color(0xFF2B2B34) else Color.Transparent)
-                            .clickable { triggerType = key }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            label,
-                            color = if (sel) SchText else SchSub,
-                            fontSize = 13.sp,
-                            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Medium,
-                        )
-                    }
-                }
+            val triggers = listOf("fixed", "sunrise", "sunset")
+            SegmentedControl(listOf("Time", "Sunrise", "Sunset"), triggers.indexOf(triggerType)) {
+                triggerType = triggers[it]
             }
 
-            // Time or Solar Offset picker
             if (triggerType == "fixed") {
-                val h24 = minutes / 60
-                val min = minutes % 60
-                val isPm = h24 >= 12
-                val h12 = when {
-                    h24 == 0 -> 12
-                    h24 > 12 -> h24 - 12
-                    else -> h24
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(SchElevated)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            String.format("%d:%02d %s", h12, min, if (isPm) "PM" else "AM"),
-                            color = SchText,
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            StepPill("-15m") { minutes = (minutes - 15 + 1440) % 1440 }
-                            StepPill("+15m") { minutes = (minutes + 15) % 1440 }
-                            StepPill(if (isPm) "AM" else "PM") { minutes = (minutes + 720) % 1440 }
-                        }
-                    }
-                    Slider(
-                        value = minutes.toFloat(),
-                        onValueChange = { minutes = ((it / 5f).roundToInt() * 5).coerceIn(0, 1435) },
-                        valueRange = 0f..1435f,
-                        colors = SliderDefaults.colors(thumbColor = SchGold, activeTrackColor = SchGold),
-                    )
-                }
+                ScheduleTimeControls(minutes) { minutes = it }
             } else {
                 val label = formatStartTime(AutomationStartTime(type = triggerType, offset = offset))
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(SchElevated)
+                        .background(CardElevated)
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(label, color = SchText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Slider(
-                        value = offset.toFloat(),
-                        onValueChange = { offset = ((it / 5f).roundToInt() * 5).coerceIn(-120, 120) },
-                        valueRange = -120f..120f,
-                        colors = SliderDefaults.colors(thumbColor = SchGold, activeTrackColor = SchGold),
-                    )
+                    Text(label, color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    LightSlider("Offset from ${triggerType}", offset.toFloat(), -120f..120f) {
+                        offset = (it / 5f).roundToInt() * 5
+                    }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("-2h", color = SchSub, fontSize = 11.sp)
-                        Text("Exact", color = SchSub, fontSize = 11.sp)
-                        Text("+2h", color = SchSub, fontSize = 11.sp)
+                        Text("-2h", color = TextSub, fontSize = 11.sp)
+                        Text("Exact", color = TextSub, fontSize = 11.sp)
+                        Text("+2h", color = TextSub, fontSize = 11.sp)
                     }
                 }
             }
 
-            // Days of week (Sun = bit 0 .. Sat = bit 6)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Repeat", color = SchSub, fontSize = 12.sp)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    DAY_LABELS.forEachIndexed { idx, lbl ->
-                        val active = (daysMask and (1 shl idx)) != 0
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(if (active) SchGold else SchElevated)
-                                .border(1.dp, if (active) Color.Transparent else SchHairline, CircleShape)
-                                .clickable {
-                                    val toggled = daysMask xor (1 shl idx)
-                                    if (toggled != 0) daysMask = toggled
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                lbl,
-                                color = if (active) SchBg else SchSub,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
+            RepeatDays(daysMask) { daysMask = it }
+
+            Column {
+                ControlLabel("Brightness", if (brightness == 0) "Turn off (0%)" else "$brightness%")
+                LightSlider("Schedule brightness", brightness.toFloat(), 0f..100f) {
+                    brightness = it.roundToInt()
                 }
             }
-
-            // Brightness (0 = Turn Off)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Brightness", color = SchSub, fontSize = 12.sp)
-                    Text(
-                        if (brightness == 0) "Turn Off (0%)" else "$brightness%",
-                        color = SchText,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-                Slider(
-                    value = brightness.toFloat(),
-                    onValueChange = { brightness = it.roundToInt().coerceIn(0, 100) },
-                    valueRange = 0f..100f,
-                    colors = SliderDefaults.colors(thumbColor = SchGold, activeTrackColor = SchGold),
-                )
-            }
-
-            // Warmth (when turning on)
             if (brightness > 0) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Warmth", color = SchSub, fontSize = 12.sp)
-                        Text("${temperature}K", color = SchText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Slider(
-                        value = temperature.toFloat(),
-                        onValueChange = { temperature = ((it / 100f).roundToInt() * 100).coerceIn(1000, 4000) },
-                        valueRange = 1000f..4000f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = schKelvinColor(temperature),
-                            activeTrackColor = schKelvinColor(temperature),
-                        ),
-                    )
-                }
+                KelvinSpectrumSlider(temperature) { temperature = it }
             }
 
             // Fade duration
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Fade Duration", color = SchSub, fontSize = 12.sp)
+                Text("Fade duration", color = TextSub, fontSize = 12.sp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -921,15 +676,17 @@ private fun ScheduleEditorSheet(
                         val active = fadeSec == sec
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (active) SchGold.copy(alpha = 0.22f) else SchElevated)
-                                .border(1.dp, if (active) SchGold else SchHairline, RoundedCornerShape(999.dp))
-                                .clickable { fadeSec = sec }
-                                .padding(horizontal = 12.dp, vertical = 7.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) WarmGold.copy(alpha = 0.16f) else CardElevated)
+                                .border(1.dp, if (active) WarmGold.copy(alpha = 0.55f) else Hairline, RoundedCornerShape(10.dp))
+                                .selectable(selected = active, role = Role.RadioButton) { fadeSec = sec }
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 lbl,
-                                color = if (active) SchText else SchSub,
+                                color = if (active) WarmGold else TextSub,
                                 fontSize = 12.sp,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             )
@@ -954,27 +711,85 @@ private fun ScheduleEditorSheet(
                         )
                     )
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = SchGold, contentColor = SchBg),
+                colors = ButtonDefaults.buttonColors(containerColor = WarmGold, contentColor = BgOled),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
             ) {
-                Text("Save Schedule", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("Save warmth schedule", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
     }
 }
 
 @Composable
-private fun StepPill(label: String, onClick: () -> Unit) {
+private fun ScheduleTimeControls(minutes: Int, onChange: (Int) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(CardElevated).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            formatStartTime(AutomationStartTime(type = "fixed", minutes = minutes)),
+            color = TextMain, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            StepPill("\u221215m", "Subtract 15 minutes") { onChange((minutes + 1425) % 1440) }
+            StepPill("+15m", "Add 15 minutes") { onChange((minutes + 15) % 1440) }
+            StepPill(if (minutes >= 720) "Set AM" else "Set PM") { onChange((minutes + 720) % 1440) }
+        }
+        LightSlider("Schedule time", minutes.toFloat().coerceAtMost(1435f), 0f..1435f) {
+            onChange((it / 5f).roundToInt() * 5)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Midnight", color = TextSub, fontSize = 11.sp)
+            Text("5 min steps", color = TextSub, fontSize = 11.sp)
+            Text("11:55 PM", color = TextSub, fontSize = 11.sp)
+        }
+    }
+}
+
+@Composable
+private fun RepeatDays(daysMask: Int, onChange: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ControlLabel("Repeat", formatDays(daysMask))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            DAY_LABELS.forEachIndexed { index, day ->
+                val mask = 1 shl index
+                val active = daysMask and mask != 0
+                val shape = RoundedCornerShape(10.dp)
+                Box(
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .clip(shape)
+                        .background(if (active) WarmGold.copy(alpha = 0.16f) else CardElevated)
+                        .border(1.dp, if (active) WarmGold.copy(alpha = 0.55f) else Hairline, shape)
+                        .semantics { contentDescription = FULL_DAY_NAMES[index] }
+                        .selectable(selected = active, role = Role.Checkbox) {
+                            val updated = daysMask xor mask
+                            if (updated != 0) onChange(updated)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(day, color = if (active) WarmGold else TextSub, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepPill(label: String, spokenLabel: String = label, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
+            .clip(RoundedCornerShape(10.dp))
             .background(Color(0xFF282832))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .semantics { contentDescription = spokenLabel }
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = SchText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
