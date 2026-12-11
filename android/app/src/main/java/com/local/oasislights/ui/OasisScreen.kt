@@ -3,6 +3,7 @@ package com.local.oasislights.ui
 import android.graphics.Color as AndroidColor
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +45,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,6 +81,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.local.oasislights.R
 import com.local.oasislights.OasisUiState
 import com.local.oasislights.OasisViewModel
 import com.local.oasislights.data.ColorSwatch
@@ -172,13 +176,16 @@ private fun LoginScreen(ui: OasisUiState, onLogin: (String, String) -> Unit) {
             Box(
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(Color(0xFFFFF3CC), WarmGold, WarmGold.copy(alpha = 0.2f))
-                        )
-                    )
-            )
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(colorResource(R.color.oasis_icon_background)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.oasis_mark),
+                    contentDescription = null,
+                    modifier = Modifier.size(43.dp),
+                )
+            }
             Spacer(Modifier.height(20.dp))
             Text("Oasis", color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
             Spacer(Modifier.height(6.dp))

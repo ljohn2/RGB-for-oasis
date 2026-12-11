@@ -1,18 +1,3 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path
-        android:fillColor="#09090B"
-        android:pathData="M0,0h108v108h-108z" />
-    <path
-        android:fillColor="#4DFF9800"
-        android:pathData="M54,14A40,40 0 1,0 54,94A40,40 0 1,0 54,14Z" />
-    <path
-        android:fillColor="#FFB74D"
-        android:pathData="M54,26A28,28 0 1,0 54,82A28,28 0 1,0 54,26Z" />
-    <path
-        android:fillColor="#FFF3CC"
-        android:pathData="M54,38A16,16 0 1,0 54,70A16,16 0 1,0 54,38Z" />
-</vector>
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/oasis_mark"
+    android:inset="26dp" />
