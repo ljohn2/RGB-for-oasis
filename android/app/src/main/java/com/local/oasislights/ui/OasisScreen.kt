@@ -52,9 +52,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -65,10 +71,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -87,6 +95,7 @@ import com.local.oasislights.OasisViewModel
 import com.local.oasislights.data.ColorSwatch
 import com.local.oasislights.data.OasisConstants
 import com.local.oasislights.data.OasisLight
+import kotlinx.coroutines.launch
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -263,6 +272,24 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
     var selectedLightId by remember { mutableStateOf<String?>(null) }
     var mainTab by remember { mutableIntStateOf(0) } // 0 = Lights, 1 = Schedules
     var roomTab by remember { mutableIntStateOf(0) } // 0 = Warmth, 1 = Color
+    val activeLight = ui.lights.firstOrNull { it.id == selectedLightId }
+    val savedColorUndo = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    fun removeSavedColor(rgb: Int) {
+        val index = vm.removeCustomColor(rgb) ?: return
+        savedColorUndo.currentSnackbarData?.dismiss()
+        scope.launch {
+            val result = savedColorUndo.showSnackbar(
+                message = "Removed ${OasisConstants.formatHex(rgb)}",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                vm.restoreCustomColor(rgb, index)
+            }
+        }
+    }
 
     val anyOn = ui.lights.any { it.power }
     val onLights = ui.lights.filter { it.power }
@@ -440,7 +467,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                             savedColors = ui.savedColors,
                             onColorChange = { rgb, imm -> vm.setAllColor(rgb, immediate = imm) },
                             onSaveColor = vm::saveCustomColor,
-                            onRemoveSavedColor = vm::removeCustomColor,
+                            onRemoveSavedColor = ::removeSavedColor,
                         )
                     }
                 }
@@ -495,10 +522,13 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
 
             Spacer(Modifier.height(12.dp))
         }
+
+        if (activeLight == null) {
+            SavedColorUndoHost(savedColorUndo, Modifier.align(Alignment.BottomCenter))
+        }
     }
 
     // Individual Bulb Bottom Sheet
-    val activeLight = ui.lights.firstOrNull { it.id == selectedLightId }
     if (activeLight != null) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         var bulbTab by remember(activeLight.id) { mutableIntStateOf(if (activeLight.colorRgb != null) 1 else 0) }
@@ -509,87 +539,106 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
             containerColor = CardSurface,
             dragHandle = { SheetHandle() },
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+            Box(Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        GlowOrb(
-                            on = activeLight.power,
-                            brightness = activeLight.brightness,
-                            kelvin = activeLight.kelvin,
-                            colorRgb = activeLight.colorRgb,
-                            sizeDp = 44,
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            GlowOrb(
+                                on = activeLight.power,
+                                brightness = activeLight.brightness,
+                                kelvin = activeLight.kelvin,
+                                colorRgb = activeLight.colorRgb,
+                                sizeDp = 44,
+                            )
+                            Column {
+                                Text(
+                                    shortBulbName(activeLight.name, inferRoomTitle(ui.lights)),
+                                    color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    if (activeLight.power) {
+                                        "${activeLight.brightness}% · ${activeLight.colorRgb?.let(OasisConstants::formatHex) ?: "${activeLight.kelvin} K"}"
+                                    } else {
+                                        "Off"
+                                    },
+                                    color = TextSub,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        }
+                        OasisSwitch(
+                            label = "Bulb power",
+                            checked = activeLight.power,
+                            onChange = { vm.setLightPower(activeLight, it) },
                         )
-                        Column {
-                            Text(
-                                shortBulbName(activeLight.name, inferRoomTitle(ui.lights)),
-                                color = TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                if (activeLight.power) {
-                                    "${activeLight.brightness}% · ${activeLight.colorRgb?.let(OasisConstants::formatHex) ?: "${activeLight.kelvin} K"}"
-                                } else {
-                                    "Off"
-                                },
-                                color = TextSub,
-                                fontSize = 12.sp,
-                            )
+                        TextButton(onClick = { selectedLightId = null }) {
+                            Text("Done")
                         }
                     }
-                    OasisSwitch(
-                        label = "Bulb power",
-                        checked = activeLight.power,
-                        onChange = { vm.setLightPower(activeLight, it) },
+
+                    BrightnessBar(
+                        brightness = activeLight.brightness,
+                        onChange = { vm.setLightBrightness(activeLight, it) },
                     )
-                    TextButton(onClick = { selectedLightId = null }) {
-                        Text("Done")
+
+                    SegmentedControl(listOf("Warmth", "Color"), selected = bulbTab, onSelect = { bulbTab = it })
+
+                    if (bulbTab == 0) {
+                        KelvinSpectrumSlider(
+                            kelvin = activeLight.kelvin,
+                            onChange = { vm.setLightKelvin(activeLight, it, immediate = false) },
+                        )
+                        WarmthPresetStrip(
+                            selectedKelvin = if (activeLight.power && activeLight.colorRgb == null) activeLight.kelvin else null,
+                            onSelect = { vm.setLightKelvin(activeLight, it, immediate = true) },
+                        )
+                    } else {
+                        InlineColorPad(
+                            currentRgb = activeLight.colorRgb ?: 0x2563EB,
+                            savedColors = ui.savedColors,
+                            onColorChange = { rgb, imm -> vm.setLightColor(activeLight, rgb, immediate = imm) },
+                            onSaveColor = vm::saveCustomColor,
+                            onRemoveSavedColor = ::removeSavedColor,
+                        )
                     }
                 }
-
-                BrightnessBar(
-                    brightness = activeLight.brightness,
-                    onChange = { vm.setLightBrightness(activeLight, it) },
-                )
-
-                SegmentedControl(listOf("Warmth", "Color"), selected = bulbTab, onSelect = { bulbTab = it })
-
-                if (bulbTab == 0) {
-                    KelvinSpectrumSlider(
-                        kelvin = activeLight.kelvin,
-                        onChange = { vm.setLightKelvin(activeLight, it, immediate = false) },
-                    )
-                    WarmthPresetStrip(
-                        selectedKelvin = if (activeLight.power && activeLight.colorRgb == null) activeLight.kelvin else null,
-                        onSelect = { vm.setLightKelvin(activeLight, it, immediate = true) },
-                    )
-                } else {
-                    InlineColorPad(
-                        currentRgb = activeLight.colorRgb ?: 0x2563EB,
-                        savedColors = ui.savedColors,
-                        onColorChange = { rgb, imm -> vm.setLightColor(activeLight, rgb, immediate = imm) },
-                        onSaveColor = vm::saveCustomColor,
-                        onRemoveSavedColor = vm::removeCustomColor,
-                    )
-                }
+                SavedColorUndoHost(savedColorUndo, Modifier.align(Alignment.BottomCenter))
             }
         }
+    }
+}
+
+@Composable
+private fun SavedColorUndoHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
+    SnackbarHost(
+        hostState = state,
+        modifier = modifier.navigationBarsPadding().imePadding().padding(12.dp),
+    ) { data ->
+        Snackbar(
+            snackbarData = data,
+            containerColor = CardElevated,
+            contentColor = TextMain,
+            actionColor = WarmGold,
+            actionContentColor = WarmGold,
+        )
     }
 }
 
@@ -741,7 +790,12 @@ private fun WarmthPresetStrip(selectedKelvin: Int?, onSelect: (Int) -> Unit) {
             ))
             Text("Warmth presets", color = TextMain, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Text(selected?.name ?: "Choose", color = WarmGold, fontSize = 13.sp)
-            Text(if (expanded) "\u2303" else "\u2304", color = TextSub, fontSize = 18.sp)
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_down),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp).rotate(if (expanded) 180f else 0f),
+                tint = TextSub,
+            )
         }
         DropdownMenu(
             expanded = expanded,

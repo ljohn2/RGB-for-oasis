@@ -81,9 +81,24 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(savedColors = next) }
     }
 
-    fun removeCustomColor(rgb: Int) {
+    fun removeCustomColor(rgb: Int): Int? {
         val clean = rgb and 0xFFFFFF
-        val next = _state.value.savedColors.filterNot { it == clean }
+        val current = _state.value.savedColors
+        val index = current.indexOf(clean)
+        if (index < 0) return null
+        val next = current.filterNot { it == clean }
+        store.saveSavedColors(next)
+        _state.update { it.copy(savedColors = next) }
+        return index
+    }
+
+    fun restoreCustomColor(rgb: Int, index: Int) {
+        val clean = rgb and 0xFFFFFF
+        val current = _state.value.savedColors
+        if (clean in current) return
+        val next = current.toMutableList().apply {
+            add(index.coerceIn(0, size), clean)
+        }
         store.saveSavedColors(next)
         _state.update { it.copy(savedColors = next) }
     }
