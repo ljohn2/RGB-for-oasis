@@ -1,7 +1,9 @@
 package com.local.oasislights.ui
 
 import android.graphics.Color as AndroidColor
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -9,7 +11,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -43,6 +46,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.colorResource
@@ -52,6 +56,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -65,6 +70,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -76,11 +82,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -274,6 +282,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
     var roomTab by remember { mutableIntStateOf(0) } // 0 = Warmth, 1 = Color
     val activeLight = ui.lights.firstOrNull { it.id == selectedLightId }
     val savedColorUndo = remember { SnackbarHostState() }
+    val dashboardScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
 
     fun removeSavedColor(rgb: Int) {
@@ -306,7 +315,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
     }
     val ambientGlow by animateColorAsState(targetAmbient, animationSpec = tween(450), label = "ambient")
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BgOled)
@@ -317,13 +326,30 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     endY = 950f,
                 )
             )
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding()
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .fillMaxWidth()
+                .weight(1f)
+                .drawWithContent {
+                    drawContent()
+                    if (activeLight == null && savedColorUndo.currentSnackbarData != null && dashboardScroll.canScrollForward) {
+                        val fadeStart = (size.height - 20.dp.toPx()).coerceAtLeast(0f)
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, BgOled),
+                                startY = fadeStart,
+                                endY = size.height,
+                            ),
+                            topLeft = Offset(0f, fadeStart),
+                            size = Size(size.width, size.height - fadeStart),
+                        )
+                    }
+                }
+                .verticalScroll(dashboardScroll)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -524,7 +550,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
         }
 
         if (activeLight == null) {
-            SavedColorUndoHost(savedColorUndo, Modifier.align(Alignment.BottomCenter))
+            SavedColorUndoHost(savedColorUndo)
         }
     }
 
@@ -539,12 +565,11 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
             containerColor = CardSurface,
             dragHandle = { SheetHandle() },
         ) {
-            Box(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding()
+                        .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 20.dp)
                         .padding(bottom = 24.dp),
@@ -620,20 +645,18 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                         )
                     }
                 }
-                SavedColorUndoHost(savedColorUndo, Modifier.align(Alignment.BottomCenter))
+                SavedColorUndoHost(savedColorUndo)
             }
         }
     }
 }
 
 @Composable
-private fun SavedColorUndoHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
-    SnackbarHost(
-        hostState = state,
-        modifier = modifier.navigationBarsPadding().imePadding().padding(12.dp),
-    ) { data ->
+private fun SavedColorUndoHost(state: SnackbarHostState) {
+    SnackbarHost(hostState = state, modifier = Modifier.fillMaxWidth()) { data ->
         Snackbar(
             snackbarData = data,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 48.dp),
             containerColor = CardElevated,
             contentColor = TextMain,
             actionColor = WarmGold,
@@ -773,13 +796,26 @@ internal fun KelvinSpectrumSlider(kelvin: Int, onChange: (Int) -> Unit) {
 private fun WarmthPresetStrip(selectedKelvin: Int?, onSelect: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val selected = OasisConstants.WHITE_PRESETS.firstOrNull { it.kelvin == selectedKelvin }
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val menuWidth = maxWidth
+    val selectedPresetRequester = remember { BringIntoViewRequester() }
+    var selectedPresetPlaced by remember(expanded, selectedKelvin) { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(150),
+        label = "Preset chevron",
+    )
+    LaunchedEffect(expanded, selectedPresetPlaced) {
+        if (expanded && selectedPresetPlaced) {
+            selectedPresetRequester.bringIntoView()
+        }
+    }
+    BackHandler(enabled = expanded) { expanded = false }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardElevated),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(CardElevated)
-                .clickable(role = Role.Button) { expanded = true }
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .clickable(role = Role.Button) { expanded = !expanded }
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -793,15 +829,12 @@ private fun WarmthPresetStrip(selectedKelvin: Int?, onSelect: (Int) -> Unit) {
             Icon(
                 painter = painterResource(R.drawable.ic_chevron_down),
                 contentDescription = null,
-                modifier = Modifier.size(16.dp).rotate(if (expanded) 180f else 0f),
+                modifier = Modifier.size(16.dp).rotate(chevronRotation),
                 tint = TextSub,
             )
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.width(menuWidth).heightIn(max = 280.dp),
-        ) {
+        if (expanded) {
+            HorizontalDivider(color = Hairline)
             OasisConstants.WHITE_PRESETS.sortedBy { it.kelvin }.forEach { preset ->
                 val active = preset.kelvin == selectedKelvin
                 DropdownMenuItem(
@@ -812,7 +845,12 @@ private fun WarmthPresetStrip(selectedKelvin: Int?, onSelect: (Int) -> Unit) {
                     trailingIcon = {
                         Text(if (active) "\u2713  ${preset.kelvin} K" else "${preset.kelvin} K", color = TextSub)
                     },
-                    modifier = Modifier.semantics { this.selected = active },
+                    modifier = Modifier.semantics { this.selected = active }.then(
+                        if (active) Modifier
+                            .bringIntoViewRequester(selectedPresetRequester)
+                            .onGloballyPositioned { selectedPresetPlaced = it.isAttached }
+                        else Modifier,
+                    ),
                     onClick = {
                         expanded = false
                         onSelect(preset.kelvin)
