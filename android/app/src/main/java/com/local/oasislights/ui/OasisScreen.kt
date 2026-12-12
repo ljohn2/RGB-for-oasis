@@ -439,13 +439,25 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     Spacer(Modifier.height(2.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val onlineCount = ui.lights.count { it.online }
+                        val statusColor = when {
+                            onlineCount > 0 -> Color(0xFF34D399)
+                            ui.lights.isNotEmpty() || ui.error != null -> ErrorCoral
+                            else -> TextSub
+                        }
                         Box(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
-                                .background(if (onlineCount > 0) Color(0xFF34D399) else ErrorCoral)
+                                .background(statusColor)
                         )
-                        Text(if (ui.lights.isEmpty()) { if (ui.loading) "Loading lights" else "No lights" } else if (mainTab == 1) roomTitle else "${onLights.size} on · $onlineCount/${ui.lights.size} online", color = TextSub, fontSize = 12.sp)
+                        val status = when {
+                            ui.lights.isNotEmpty() && mainTab == 1 -> roomTitle
+                            ui.lights.isNotEmpty() -> "${onLights.size} on · $onlineCount/${ui.lights.size} online"
+                            ui.loading -> "Loading lights"
+                            ui.error != null -> "Lights unavailable"
+                            else -> "No lights"
+                        }
+                        Text(status, color = TextSub, fontSize = 12.sp)
                     }
                 }
                 if (mainTab == 0 && ui.lights.isNotEmpty()) {

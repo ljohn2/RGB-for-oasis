@@ -1,9 +1,11 @@
 package com.local.oasislights
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.local.oasislights.data.OasisApi
+import com.local.oasislights.data.OasisApiException
 import com.local.oasislights.data.OasisAutomation
 import com.local.oasislights.data.OasisColorSchedule
 import com.local.oasislights.data.OasisConstants
@@ -20,6 +22,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
+
+private const val STARTUP_GRACE_MS = 1_500L
 
 data class OasisUiState(
     val signedIn: Boolean = false,
@@ -69,7 +74,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         val saved = store.load()
         if (saved != null) {
             _state.update { it.copy(signedIn = true, username = saved.username, savedColors = savedColors) }
-            refresh()
+            refreshLights(restoringSession = true)
             startPolling()
         } else {
             _state.update { it.copy(savedColors = savedColors) }
@@ -142,19 +147,36 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
             while (isActive) {
                 delay(10_000L)
                 if (_state.value.signedIn) {
-                    refresh(silent = true)
+                    refreshLights(silent = true)
                 }
             }
         }
     }
 
-    fun refresh(silent: Boolean = false) {
+    fun refresh() = refreshLights()
+
+    private suspend fun loadLights(restoringSession: Boolean): Pair<List<OasisLight>, Long> {
+        if (!restoringSession) return api.getLights()
+        val started = SystemClock.elapsedRealtime()
+        try {
+            return api.getLights()
+        } catch (e: Exception) {
+            val transient = e is IOException || (e is OasisApiException && e.code in 500..599)
+            val remaining = STARTUP_GRACE_MS - (SystemClock.elapsedRealtime() - started)
+            if (!transient || remaining <= 0) throw e
+            // Retry a fast startup failure once. Never add another wait after a timeout.
+            delay(remaining)
+            return api.getLights()
+        }
+    }
+
+    private fun refreshLights(silent: Boolean = false, restoringSession: Boolean = false) {
         if (!_state.value.signedIn || (silent && refreshJob?.isActive == true)) return
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
             if (!silent) _state.update { it.copy(loading = true, error = null) }
             try {
-                val (lights, rtt) = api.getLights()
+                val (lights, rtt) = loadLights(restoringSession)
                 rawLights = lights
                 reconcilePending(lights)
                 val now = System.currentTimeMillis()
