@@ -17,7 +17,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Oasis Lights Android room dial and violet RGB picker">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="site.css?v=2">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -58,18 +58,113 @@
       </div>
       <div class="art" id="preview">
         <div class="glow"></div>
-        <img class="phone" src="images/android-color-v1.2.0.png" width="800" height="1920" fetchpriority="high" alt="Oasis Lights Android RGB picker with Violet selected and three bulbs targeted">
+        <svg class="phone" viewBox="0 0 400 960" width="400" height="960" aria-hidden="true" fill="#fff7ed" font-size="14">
+          <defs>
+            <linearGradient id="sample" x2="0" y2="1">
+              <stop stop-color="var(--light)" stop-opacity=".45"/>
+              <stop offset="1" stop-color="var(--light)"/>
+            </linearGradient>
+            <linearGradient id="spectrum">
+              <stop stop-color="red"/><stop offset="16.67%" stop-color="yellow"/>
+              <stop offset="33.33%" stop-color="lime"/><stop offset="50%" stop-color="cyan"/>
+              <stop offset="66.67%" stop-color="blue"/><stop offset="83.33%" stop-color="magenta"/>
+              <stop offset="1" stop-color="red"/>
+            </linearGradient>
+            <linearGradient id="tint">
+              <stop stop-color="var(--neutral, #f6f6f6)"/>
+              <stop offset="1" stop-color="var(--pure, #4b00f6)"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="960" fill="#111113"/>
+          <text x="22" y="21" font-size="12">12:10</text>
+          <path d="M328 18v-4m5 4v-8m5 8V6" stroke="white" stroke-width="3"/>
+          <rect x="346" y="7" width="24" height="11" rx="3" fill="#22c55e"/>
+          <text x="24" y="59" font-size="22" font-weight="600">‹　Color</text>
+          <text x="375" y="57" text-anchor="end" fill="#ffbf82">Already on (3) ⌄</text>
+          <rect x="20" y="88" width="360" height="122" rx="22" fill="url(#sample)"/>
+          <rect x="32" y="100" width="128" height="36" rx="14" fill="black" opacity=".64"/>
+          <text x="44" y="123">Not yet applied</text>
+          <g fill="#c9bfbd">
+            <text x="20" y="243">Hue</text>
+            <text x="20" y="331">Saturation</text>
+            <text x="20" y="499">Color presets</text>
+            <text x="20" y="691">Saved colors</text>
+          </g>
+          <g text-anchor="end" font-weight="600">
+            <text x="380" y="243" id="hue">258°</text>
+            <text x="380" y="331" id="saturation">63%</text>
+            <text x="380" y="499" id="preset">Violet</text>
+          </g>
+          <rect x="31" y="270" width="338" height="8" rx="4" fill="url(#spectrum)"/>
+          <rect x="31" y="358" width="338" height="8" rx="4" fill="url(#tint)"/>
+          <g fill="var(--light)" stroke="white" stroke-width="2">
+            <circle id="hue-thumb" cx="273" cy="274" r="10"/>
+            <circle id="sat-thumb" cx="242" cy="362" r="10"/>
+          </g>
+          <rect x="20" y="410" width="260" height="56" rx="12" stroke="#c9bfbd" fill="none"/>
+          <rect x="32" y="403" width="65" height="14" fill="#111113"/>
+          <text x="36" y="414" font-size="12" fill="#c9bfbd">Hex color</text>
+          <text x="36" y="444" class="hex">#8B5CF6</text>
+          <text x="300" y="440" fill="#ffbf82">Save color</text>
+          <g text-anchor="middle" font-size="12" fill="#c9bfbd">
+            <g transform="translate(65 538)" data-preset="Crimson">
+              <circle r="15" fill="#ff1e1e"/><text y="36">Crimson</text>
+            </g>
+            <g transform="translate(155 538)" data-preset="Sunset">
+              <circle r="15" fill="#ff6b2b"/><text y="36">Sunset</text>
+            </g>
+            <g transform="translate(245 538)" data-preset="Gold">
+              <circle r="15" fill="#ffbf00"/><text y="36">Gold</text>
+            </g>
+            <g transform="translate(335 538)" data-preset="Emerald">
+              <circle r="15" fill="#10b981"/><text y="36">Emerald</text>
+            </g>
+            <g transform="translate(65 606)" data-preset="Cyan">
+              <circle r="15" fill="#06b6d4"/><text y="36">Cyan</text>
+            </g>
+            <g transform="translate(155 606)" data-preset="Ocean">
+              <circle r="15" fill="#2563eb"/><text y="36">Ocean</text>
+            </g>
+            <g transform="translate(245 606)" data-preset="Violet" class="selected">
+              <circle r="15" fill="#8b5cf6"/><text y="36">Violet</text>
+            </g>
+            <g transform="translate(335 606)" data-preset="Magenta">
+              <circle r="15" fill="#ec4899"/><text y="36">Magenta</text>
+            </g>
+          </g>
+          <g transform="translate(20 704)" data-saved="Violet" class="selected">
+            <rect width="159" height="47" rx="12" fill="#2c2729"/>
+            <circle cx="22" cy="24" r="10" fill="#8b5cf6"/>
+            <text x="40" y="29">#8B5CF6　 ×</text>
+          </g>
+          <g transform="translate(188 704)" data-saved="Sunset">
+            <rect width="159" height="47" rx="12" fill="#2c2729"/>
+            <circle cx="22" cy="24" r="10" fill="#ff6b2b"/>
+            <text x="40" y="29">#FF6B2B　 ×</text>
+          </g>
+          <g transform="translate(20 758)" data-saved="Ocean">
+            <rect width="159" height="47" rx="12" fill="#2c2729"/>
+            <circle cx="22" cy="24" r="10" fill="#2563eb"/>
+            <text x="40" y="29">#2563EB　 ×</text>
+          </g>
+          <rect x="97" y="866" width="206" height="58" rx="29" fill="#231f20" stroke="#403839"/>
+          <circle cx="123" cy="895" r="10" fill="var(--light)"/>
+          <text x="142" y="900" class="hex">#8B5CF6</text>
+          <rect x="223" y="871" width="76" height="48" rx="24" fill="#ffbf82"/>
+          <text x="261" y="901" text-anchor="middle" font-weight="600" fill="#111113">Apply</text>
+          <rect x="146" y="946" width="108" height="4" rx="2" fill="white"/>
+        </svg>
         <div class="lamp" aria-hidden="true"></div>
         <div class="demo" hidden>
-          <div role="group" aria-label="Preview a lamp color on this page">
-            <button type="button" aria-label="Sunset" aria-pressed="false" style="--color:#ff6b2b"></button>
-            <button type="button" aria-label="Gold" aria-pressed="false" style="--color:#ffbf00"></button>
-            <button type="button" aria-label="Cyan" aria-pressed="false" style="--color:#06b6d4"></button>
-            <button type="button" aria-label="Ocean" aria-pressed="false" style="--color:#2563eb"></button>
-            <button type="button" aria-label="Violet" aria-pressed="true" style="--color:#8b5cf6"></button>
-            <button type="button" aria-label="Magenta" aria-pressed="false" style="--color:#ec4899"></button>
+          <div role="group" aria-label="Preview a color on the lamp and phone">
+            <button type="button" aria-label="Sunset" aria-pressed="false"></button>
+            <button type="button" aria-label="Gold" aria-pressed="false"></button>
+            <button type="button" aria-label="Cyan" aria-pressed="false"></button>
+            <button type="button" aria-label="Ocean" aria-pressed="false"></button>
+            <button type="button" aria-label="Violet" aria-pressed="true"></button>
+            <button type="button" aria-label="Magenta" aria-pressed="false"></button>
           </div>
-          <output>Try a color · Violet</output>
+          <output>Try a color · Violet · #8B5CF6</output>
         </div>
       </div>
     </section>
@@ -147,6 +242,6 @@
     </section>
   </main>
   <footer><span>Oasis Lights · Unofficial</span><a href="https://github.com/ljohn2/oasis-lights/issues">Questions and bugs</a><a href="https://github.com/ljohn2/oasis-lights/blob/main/LICENSE">MIT license</a><a href="https://github.com/ljohn2/oasis-lights#attributions">Credits</a></footer>
-  <script src="preview.js"></script>
+  <script src="preview.js?v=2"></script>
 </body>
 </html>

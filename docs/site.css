@@ -42,6 +42,9 @@ h1 + p { font-size: 1.16rem; max-width: 42ch; margin: 26px 0 32px }
 .art { --light: #8b5cf6; position: relative; height: 600px; isolation: isolate }
 .glow { position: absolute; inset: 0 -7% 8% 0; z-index: -1; background: radial-gradient(ellipse 42% 42% at 42% 58%, var(--light), transparent); opacity: .56 }
 .phone { position: absolute; height: 96%; width: auto; right: 8%; top: 2%; border-radius: 32px; border: 5px solid #322d34; outline: 1px solid #ffffff55; box-shadow: 0 28px 55px #0008; transform: rotate(5deg) }
+.phone [data-preset].selected circle { stroke: white; stroke-width: 3 }
+.phone [data-preset].selected text { fill: var(--accent) }
+.phone [data-saved].selected rect { stroke: var(--accent) }
 .lamp {
   position: absolute; width: 38%; left: 8%; bottom: 19%; aspect-ratio: 1.05; border-radius: 50% 50% 45% 43%;
   background: radial-gradient(ellipse at 25% 22%, #fff6ec 0%, #c8bfbf 36%, #635864 68%, #28242d 87%);
