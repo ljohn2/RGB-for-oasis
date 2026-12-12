@@ -543,7 +543,7 @@ def make_handler(bridge: OasisBridge):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Oasis Lights local bridge + PWA server")
+    parser = argparse.ArgumentParser(description="Afterglow local bridge + PWA server")
     parser.add_argument("--host", default=os.environ.get("OASIS_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("OASIS_PORT", "8765")))
     args = parser.parse_args()

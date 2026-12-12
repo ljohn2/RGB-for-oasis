@@ -1,22 +1,22 @@
-# Oasis Lights: Unofficial Android App, RGB Controller & Python CLI
+# Afterglow — Unofficial RGB controller for Oasis lights
 
-[![Latest Release](https://img.shields.io/github/v/release/ljohn2/oasis-lights?label=Android%20APK)](https://github.com/ljohn2/oasis-lights/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/ljohn2/RGB-for-oasis?label=Android%20APK)](https://github.com/ljohn2/RGB-for-oasis/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84.svg)](https://github.com/ljohn2/oasis-lights/releases/latest)
+[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84.svg)](https://github.com/ljohn2/RGB-for-oasis/releases/latest)
 
-Set a custom RGB color on one [Oasis Ambient lamp](https://heyoasis.com), dim the lights that are on, or schedule a favorite color for 8 PM. The unofficial Oasis Lights app for Android includes a home screen widget and works without a computer. For desktop control and automation, use the [Python CLI or local web app (PWA)](#python-cli-and-local-bridge).
+Set a custom RGB color on one [Oasis Ambient lamp](https://heyoasis.com), dim the lights that are on, or schedule a favorite color for 8 PM. Afterglow for Android includes a home screen widget and works without a computer. For desktop control and automation, use the [Python CLI or local web app (PWA)](#python-cli-and-local-bridge).
 
-**[Explore the app and try the color preview](https://ljohn2.github.io/oasis-lights/#preview)** · [Download the latest Android APK](https://github.com/ljohn2/oasis-lights/releases/latest) · [See all eight screenshots](#android-app-android)
+**[Explore the app and try the color preview](https://ljohn2.github.io/RGB-for-oasis/#preview)** · [Download the latest Android APK](https://github.com/ljohn2/RGB-for-oasis/releases/latest) · [See all eight screenshots](#android-app-android)
 
 > [!WARNING]
 > **Unofficial software. Use at your own risk.**
-> This is an independent open-source project. The author is not affiliated with, endorsed by, or sponsored by Oasis Lighting, HeyOasis, or Mixtiles.
+> Afterglow is an independent project. It is not affiliated with, sponsored by or endorsed by Oasis, Mixtiles Ltd., Mixtiles USA, Inc. or Mixtiles B.V.
 >
-> This software controls your bulbs through an unofficial, undocumented path, including direct 5-channel RGB PWM commands. The author is not responsible or liable for any hardware damage, malfunction, hardware degradation, voided warranties, or other issues that may occur from using it. All product names and trademarks belong to their respective owners.
+> Afterglow sends commands through unofficial interfaces, including direct five-channel RGB control. Read the [risks and privacy notes](#disclaimer-liability-and-privacy) and [Oasis terms](https://heyoasis.com/en/terms) before signing in.
 
 ## RGB color control
 
-Oasis lights (tested on Oasis Ambient hardware) use an ESP32-C6 microcontroller and an SM5235E 5-channel LED driver (`red`, `green`, `blue`, `cold`, `warm`) running ESP RainMaker. The official app focuses on white warmth and pure red mode, but the firmware also accepts direct 5-channel PWM writes through the `Light Set` parameter, which allows arbitrary RGB colors on every light.
+Oasis lights (tested on Oasis Ambient hardware) use an ESP32-C6 microcontroller and an SM5235E 5-channel LED driver (`red`, `green`, `blue`, `cold`, `warm`) running ESP RainMaker. On the tested lamps, the firmware accepts direct five-channel PWM writes through the `Light Set` parameter for custom RGB colors.
 
 Sending raw sRGB values straight to linear PWM washes out mixed colors like orange, purple, pink, and cyan, and lets the green and blue emitters overpower red. Both the Android app and the Python bridge convert colors before sending them to the SM5235E driver:
 
@@ -92,12 +92,14 @@ A standard-library command-line tool to sign in, inspect RainMaker node metadata
 
 ## Installation and quick start
 
+Afterglow was previously called Oasis Lights. Install the updated APK over the previous version to keep your settings and saved colors.
+
 ### Android release APK
 
-1. Download the signed APK (`oasis-lights-v1.2.0.apk`) from the [GitHub Releases](https://github.com/ljohn2/oasis-lights/releases/latest) page.
+1. Download the signed APK (`afterglow-v1.2.0.apk`) from the [GitHub Releases](https://github.com/ljohn2/RGB-for-oasis/releases/latest) page.
 2. Install it on your Android device (requires Android 8.0 / API 26 or newer; enable Install unknown apps if prompted).
 3. Sign in with your Oasis account email and password.
-4. Optionally, long-press your home screen, open Widgets, and add Oasis Lights for quick room presets.
+4. Optionally, long-press your home screen, open Widgets, and add Afterglow for quick room presets.
 
 To build the Android app from source, see [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md).
 
@@ -153,6 +155,8 @@ Requires Python 3.10 or newer and uses only the standard library, so you do not 
 
 ## Attributions
 
+[Third-party notices and license texts](android/app/src/main/assets/THIRD_PARTY_NOTICES.txt) are also available in the app under **About Afterglow → Third-party notices**.
+
 This project relies on reverse-engineering and protocol documentation published by other open-source contributors:
 
 - [longweekendprojects/oasis-lights](https://github.com/longweekendprojects/oasis-lights) (MIT License): Oasis ESP RainMaker cloud API endpoints, authentication flow, and warmth presets.
@@ -162,17 +166,17 @@ This project relies on reverse-engineering and protocol documentation published 
 
 ## Disclaimer, liability, and privacy
 
-This repository is not created by, maintained by, or affiliated with Oasis Lighting, HeyOasis, or Mixtiles.
+Afterglow is an independent project. It is not affiliated with, sponsored by or endorsed by Oasis, Mixtiles Ltd., Mixtiles USA, Inc. or Mixtiles B.V. Oasis and HeyOasis identify compatible products and services. All trademarks belong to their respective owners.
 
-The software controls your lights through an unofficial path that the manufacturer does not support. It is provided "AS IS", without warranty of any kind. The author assumes no responsibility or liability for hardware damage, bulb malfunction, account issues, or other losses resulting from its use.
+Use Afterglow only with accounts and lights you own or have permission to control. Its unofficial interfaces may change or stop working. To the extent permitted by law, the developer disclaims liability for hardware damage, account restrictions or loss of service. Review the [Oasis terms of service](https://heyoasis.com/en/terms). Afterglow’s MIT license covers the project’s own software. It does not grant rights to third-party brands, firmware, hardware designs or services.
 
 Your Oasis credentials are sent only to the Oasis ESP RainMaker authentication endpoint. Tokens stay on your device (`SharedPreferences` with `allowBackup="false"` on Android, or your local user directory for the Python tools). There is no telemetry or third-party analytics.
 
 ## FAQ
 
-**Where can I download the Oasis Lights Android APK?**
+**Where can I download the Afterglow Android APK?**
 
-Open the [latest release](https://github.com/ljohn2/oasis-lights/releases/latest) and choose the file ending in .apk under Assets. You need Android 8.0 or newer and the Oasis account you used to set up your lights. See the [installation guide](https://ljohn2.github.io/oasis-lights/#install).
+Open the [latest release](https://github.com/ljohn2/RGB-for-oasis/releases/latest) and choose the file ending in .apk under Assets. You need Android 8.0 or newer and the Oasis account you used to set up your lights. See the [installation guide](https://ljohn2.github.io/RGB-for-oasis/#install).
 
 **Can I change the color of one lamp without turning on the others?**
 
@@ -192,7 +196,7 @@ No. Credentials are sent only to the Oasis ESP RainMaker authentication endpoint
 
 ## Questions and comments
 
-If you have questions, comments, or bug reports, open an issue on the [GitHub Issues](https://github.com/ljohn2/oasis-lights/issues) page.
+If you have questions, comments, or bug reports, open an issue on the [GitHub Issues](https://github.com/ljohn2/RGB-for-oasis/issues) page.
 
 ## License
 

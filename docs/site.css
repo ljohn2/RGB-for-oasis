@@ -31,6 +31,7 @@ p, li, figcaption { color: var(--muted); max-width: 62ch }
 h1, h2 { font-weight: 600; letter-spacing: -.06em; line-height: 1.03; margin: 0; text-wrap: balance }
 h1 { font-size: clamp(3rem, 6.55vw, 5.25rem) }
 em { font: inherit; color: var(--accent) }
+h1 em { display: block; font-size: .76em; max-width: 13ch; line-height: 1.06; letter-spacing: -.045em; margin-top: .1em }
 h2 { font-size: clamp(2.1rem, 4vw, 3rem); line-height: 1.12 }
 h1 + p { font-size: 1.16rem; max-width: 42ch; margin: 26px 0 32px }
 .actions { gap: 24px; flex-wrap: wrap; font-weight: 600; font-size: .94rem }
@@ -90,6 +91,7 @@ footer span { margin-right: auto }
   .hero, .split { grid-template-columns: 1fr; gap: 34px }
   .hero { padding: 46px 0 36px }
   .copy { text-align: center }
+  h1 em { margin-inline: auto }
   .copy p { margin-left: auto; margin-right: auto }
   .actions { justify-content: center }
   h1 { font-size: clamp(2.5rem, 11.5vw, 4.6rem) }

@@ -90,7 +90,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -133,9 +136,9 @@ private fun lightDisplayColor(on: Boolean, kelvin: Int, colorRgb: Int?): Color {
 private fun inferRoomTitle(lights: List<OasisLight>): String {
     val pattern = Regex("^(.+?)[- ](?:ambient|bulb)(?=[- 0-9]|$)", RegexOption.IGNORE_CASE)
     val prefixes = lights.map { light ->
-        pattern.find(light.name)?.groupValues?.get(1)?.trim() ?: return "Oasis Lights"
+        pattern.find(light.name)?.groupValues?.get(1)?.trim() ?: return "Your lights"
     }.distinct()
-    return if (prefixes.size == 1) prefixes.first() else "Oasis Lights"
+    return if (prefixes.size == 1) prefixes.first() else "Your lights"
 }
 
 private fun shortBulbName(name: String, roomPrefix: String? = null): String {
@@ -169,7 +172,47 @@ fun OasisRoot(vm: OasisViewModel) {
 }
 
 @Composable
+private fun AfterglowInfo(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    var notices by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (notices) "Third-party notices" else "About Afterglow") },
+        text = {
+            if (notices) {
+                val licenses = remember(context) {
+                    context.assets.open("THIRD_PARTY_NOTICES.txt").bufferedReader().use { it.readText() }
+                }
+                Text(licenses, modifier = Modifier.verticalScroll(rememberScrollState()))
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Afterglow is independent. It is not affiliated with, sponsored by or endorsed by Oasis or Mixtiles.")
+                    Text("Sign-in uses the Oasis cloud. Afterglow stores session tokens on this device. Use only accounts and lights you own or are authorized to control.")
+                    Text("This unofficial connection may change or stop working. Use at your own risk. To the extent permitted by law, the developer disclaims liability for damage, account issues or loss of service.")
+                    TextButton(onClick = {
+                        val url = android.net.Uri.parse("https://heyoasis.com/en/terms")
+                        try {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url))
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            android.widget.Toast.makeText(context, url.toString(), android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }) { Text("Oasis terms of service", color = WarmGold) }
+                    TextButton(onClick = { notices = true }) { Text("Third-party notices", color = WarmGold) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { if (notices) notices = false else onDismiss() }) {
+                Text(if (notices) "Back" else "Done", color = WarmGold)
+            }
+        },
+    )
+}
+
+@Composable
 private fun LoginScreen(ui: OasisUiState, onLogin: (String, String) -> Unit) {
+    var showInfo by remember { mutableStateOf(false) }
+    if (showInfo) AfterglowInfo { showInfo = false }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
@@ -208,15 +251,20 @@ private fun LoginScreen(ui: OasisUiState, onLogin: (String, String) -> Unit) {
                 )
             }
             Spacer(Modifier.height(20.dp))
-            Text("Oasis Lights", color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+            Text(stringResource(R.string.app_name), color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Sign in with your Oasis account to control your lights.",
+                "Afterglow is an independent app. Oasis and Mixtiles do not make or endorse it. " +
+                    "When you sign in, Afterglow sends your credentials to the Oasis cloud.",
                 color = TextSub,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
             )
-            Spacer(Modifier.height(28.dp))
+            TextButton(
+                onClick = { showInfo = true },
+                contentPadding = PaddingValues(horizontal = 0.dp),
+            ) { Text("Privacy, risks and terms", color = WarmGold) }
+            Spacer(Modifier.height(12.dp))
 
             val fieldColors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = WarmGold,
@@ -408,10 +456,16 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     ) { Text(if (anyOn) "All off" else "All on") }
                 }
                 var menuOpen by remember { mutableStateOf(false) }
+                var showInfo by remember { mutableStateOf(false) }
+                if (showInfo) AfterglowInfo { showInfo = false }
                 Box {
                     TextButton(onClick = { menuOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("•••", color = TextSub, modifier = Modifier.semantics { contentDescription = "More" }) }
                     DropdownMenu(shape = RoundedCornerShape(16.dp), expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(text = { Text("Refresh lights") }, onClick = { menuOpen = false; vm.refresh() })
+                        DropdownMenuItem(text = { Text("About Afterglow") }, onClick = {
+                            menuOpen = false
+                            showInfo = true
+                        })
                         DropdownMenuItem(text = { Text("Sign out") }, onClick = { menuOpen = false; vm.signOut() })
                     }
                 }
@@ -492,7 +546,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     }
 
                     val tileRoomPrefix = remember(ui.lights) {
-                        inferRoomTitle(ui.lights).takeIf { it != "Oasis Lights" }
+                        inferRoomTitle(ui.lights).takeIf { it != "Your lights" }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) 1 else 2

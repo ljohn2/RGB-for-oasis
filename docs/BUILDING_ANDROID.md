@@ -55,6 +55,6 @@ keytool -genkeypair -v \
   -keystore release.jks \
   -alias oasislights \
   -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=Oasis Lights, O=Community, C=US"
+  -dname "CN=Afterglow, O=Community, C=US"
 ```
 Keep your keystore file and passwords outside the repository.

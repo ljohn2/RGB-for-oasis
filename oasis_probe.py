@@ -101,6 +101,7 @@ def _normalize_tokens(payload, existing=None):
 
 def login_password(email, password=None):
     if password is None:
+        print("Afterglow is independent of Oasis and Mixtiles. Sign-in sends your credentials to the Oasis cloud.", file=sys.stderr)
         password = getpass.getpass(f"Oasis password for {email}: ")
     r = post_json(API + "/login2", {"user_name": email, "password": password})
     d = _normalize_tokens(r)
