@@ -1,5 +1,6 @@
 package com.local.oasislights.ui
 
+import androidx.compose.material3.NavigationBarItem
 import android.graphics.Color as AndroidColor
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
@@ -107,16 +108,16 @@ import kotlinx.coroutines.launch
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-internal val BgOled = Color(0xFF070709)
-internal val CardSurface = Color(0xFF131317)
-internal val CardElevated = Color(0xFF1A1A20)
-internal val Hairline = Color(0xFF26262E)
-internal val TextMain = Color(0xFFF6F6F8)
-internal val TextSub = Color(0xFFB0B0BC)
-internal val WarmGold = Color(0xFFFFBF78)
+internal val BgOled = Color(0xFF111113)
+internal val CardSurface = Color(0xFF201E20)
+internal val CardElevated = Color(0xFF2C282A)
+internal val Hairline = Color(0xFF393335)
+internal val TextMain = Color(0xFFFFF7EF)
+internal val TextSub = Color(0xFFC2BABB)
+internal val WarmGold = Color(0xFFFFC28B)
 internal val ErrorCoral = Color(0xFFFF6B6B)
 
-private fun kelvinToComposeColor(kelvin: Int): Color {
+internal fun kelvinToComposeColor(kelvin: Int): Color {
     val t = ((kelvin - 1000) / 3000f).coerceIn(0f, 1f)
     val g = (68 + 178 * t.toDouble().pow(0.82)).roundToInt().coerceIn(0, 255)
     val b = (14 + 225 * t.toDouble().pow(1.38)).roundToInt().coerceIn(0, 255)
@@ -130,13 +131,9 @@ private fun lightDisplayColor(on: Boolean, kelvin: Int, colorRgb: Int?): Color {
 }
 
 private fun inferRoomTitle(lights: List<OasisLight>): String {
-    val prefixes = lights.mapNotNull { l ->
-        Regex("^(.+?)[- ]ambient\\d*[- ]?", RegexOption.IGNORE_CASE)
-            .find(l.name)
-            ?.groupValues
-            ?.getOrNull(1)
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
+    val pattern = Regex("^(.+?)[- ](?:ambient|bulb)(?=[- 0-9]|$)", RegexOption.IGNORE_CASE)
+    val prefixes = lights.map { light ->
+        pattern.find(light.name)?.groupValues?.get(1)?.trim() ?: return "Oasis Lights"
     }.distinct()
     return if (prefixes.size == 1) prefixes.first() else "Oasis Lights"
 }
@@ -147,7 +144,7 @@ private fun shortBulbName(name: String, roomPrefix: String? = null): String {
         cleaned = cleaned.replace(Regex("^${Regex.escape(roomPrefix)}[- ]?", RegexOption.IGNORE_CASE), "")
     }
     return cleaned
-        .replace(Regex("^ambient\\d*[- ]?", RegexOption.IGNORE_CASE), "Bulb ")
+        .replace(Regex("^ambient[- ]?", RegexOption.IGNORE_CASE), "Bulb ")
         .trim()
         .ifEmpty { name }
 }
@@ -155,7 +152,11 @@ private fun shortBulbName(name: String, roomPrefix: String? = null): String {
 @Composable
 fun OasisRoot(vm: OasisViewModel) {
     val ui by vm.state.collectAsState()
-    MaterialTheme(colorScheme = darkColorScheme(primary = WarmGold, background = BgOled, surface = CardSurface, onSurface = TextMain)) {
+    MaterialTheme(colorScheme = darkColorScheme(
+        primary = WarmGold, onPrimary = BgOled, background = BgOled, surface = CardSurface,
+        surfaceContainer = CardSurface, surfaceContainerHigh = CardElevated, onSurface = TextMain,
+        onSurfaceVariant = TextSub, error = ErrorCoral, outline = TextSub,
+    )) {
     Surface(modifier = Modifier.fillMaxSize(), color = BgOled) {
         if (!ui.signedIn) {
             LoginScreen(ui = ui, onLogin = vm::login)
@@ -187,7 +188,10 @@ private fun LoginScreen(ui: OasisUiState, onLogin: (String, String) -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(horizontal = 28.dp),
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.Center,
         ) {
             Box(
@@ -204,10 +208,10 @@ private fun LoginScreen(ui: OasisUiState, onLogin: (String, String) -> Unit) {
                 )
             }
             Spacer(Modifier.height(20.dp))
-            Text("Oasis", color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+            Text("Oasis Lights", color = TextMain, fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Sign in to control your bulbs directly from anywhere.",
+                "Sign in with your Oasis account to control your lights.",
                 color = TextSub,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
@@ -267,7 +271,7 @@ private fun LoginScreen(ui: OasisUiState, onLogin: (String, String) -> Unit) {
                 if (ui.loading) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), color = BgOled, strokeWidth = 2.dp)
                 } else {
-                    Text("Sign In", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Sign in", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
             }
         }
@@ -279,10 +283,15 @@ private fun LoginScreen(ui: OasisUiState, onLogin: (String, String) -> Unit) {
 private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
     var selectedLightId by remember { mutableStateOf<String?>(null) }
     var mainTab by remember { mutableIntStateOf(0) } // 0 = Lights, 1 = Schedules
-    var roomTab by remember { mutableIntStateOf(0) } // 0 = Warmth, 1 = Color
+    var roomTab by remember { mutableIntStateOf(0) } // 0 = Lights, 1 = Color editor
     val activeLight = ui.lights.firstOrNull { it.id == selectedLightId }
     val savedColorUndo = remember { SnackbarHostState() }
-    val dashboardScroll = rememberScrollState()
+    val lightsScroll = rememberScrollState()
+    val scheduleScroll = rememberScrollState()
+    val dashboardScroll = if (mainTab == 0) lightsScroll else scheduleScroll
+    BackHandler(activeLight == null && (mainTab != 0 || roomTab != 0)) {
+        if (mainTab != 0) mainTab = 0 else roomTab = 0
+    }
     val scope = rememberCoroutineScope()
 
     fun removeSavedColor(rgb: Int) {
@@ -306,8 +315,19 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
     val avgB = if (refLights.isNotEmpty()) refLights.map { it.brightness }.average().roundToInt() else 80
     val avgK = if (refLights.isNotEmpty()) ((refLights.map { it.kelvin }.average() / 100.0).roundToInt() * 100) else 2800
     val colorLights = onLights.mapNotNull { it.colorRgb }
-    val roomColorRgb = if (anyOn && colorLights.isNotEmpty() && colorLights.size == onLights.size) colorLights.first() else null
+    val roomColorRgb = if (colorLights.size == onLights.size) colorLights.distinct().singleOrNull() else null
 
+    if (roomTab == 1 && ui.lights.isNotEmpty()) {
+        Box(Modifier.fillMaxSize().background(BgOled).statusBarsPadding().navigationBarsPadding().imePadding()) {
+            ColorEditor(
+                title = inferRoomTitle(ui.lights), currentRgb = roomColorRgb,
+                onCount = onLights.size, roomCount = ui.lights.size, ui = ui,
+                undo = savedColorUndo, onBack = { roomTab = 0 },
+                onSaveColor = vm::saveCustomColor, onRemoveSavedColor = ::removeSavedColor,
+            ) { rgb, all -> vm.setAllColor(rgb, immediate = true, includeOff = all) }
+        }
+        return
+    }
     val targetAmbient = if (anyOn) {
         lightDisplayColor(true, avgK, roomColorRgb).copy(alpha = (0.05f + 0.07f * (avgB / 100f)))
     } else {
@@ -351,7 +371,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                 }
                 .verticalScroll(dashboardScroll)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Header
             Row(
@@ -362,7 +382,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                 val roomTitle = remember(ui.lights) { inferRoomTitle(ui.lights) }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        roomTitle,
+                        if (mainTab == 0) roomTitle else "Schedules",
                         color = TextMain,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
@@ -377,13 +397,20 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                                 .clip(CircleShape)
                                 .background(if (onlineCount > 0) Color(0xFF34D399) else ErrorCoral)
                         )
-                        Text("$onlineCount/${ui.lights.size} online", color = TextSub, fontSize = 12.sp)
+                        Text(if (ui.lights.isEmpty()) { if (ui.loading) "Loading lights" else "No lights" } else if (mainTab == 1) roomTitle else "${onLights.size} on · $onlineCount/${ui.lights.size} online", color = TextSub, fontSize = 12.sp)
                     }
+                }
+                if (mainTab == 0 && ui.lights.isNotEmpty()) {
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { vm.setAllPower(!anyOn) },
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = CardElevated, contentColor = WarmGold),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                    ) { Text(if (anyOn) "All off" else "All on") }
                 }
                 var menuOpen by remember { mutableStateOf(false) }
                 Box {
-                    TextButton(onClick = { menuOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("More", color = TextSub) }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    TextButton(onClick = { menuOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("•••", color = TextSub, modifier = Modifier.semantics { contentDescription = "More" }) }
+                    DropdownMenu(shape = RoundedCornerShape(16.dp), expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(text = { Text("Refresh lights") }, onClick = { menuOpen = false; vm.refresh() })
                         DropdownMenuItem(text = { Text("Sign out") }, onClick = { menuOpen = false; vm.signOut() })
                     }
@@ -403,10 +430,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                 }
             }
 
-            val scheduleCount = ui.automations.size + ui.colorSchedules.size
-            SegmentedControl(listOf("Lights", "Schedules ($scheduleCount)"), mainTab) { mainTab = it }
-
-            if (mainTab == 1) {
+            if (mainTab == 1 && ui.lights.isNotEmpty()) {
                 SchedulesContent(
                     automations = ui.automations,
                     paused = ui.automationsPaused,
@@ -421,129 +445,95 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     onDeleteColorSchedule = vm::deleteColorSchedule,
                 )
             } else {
-            // Master Room Control Panel
-            if (ui.lights.isNotEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(CardSurface.copy(alpha = 0.92f))
-                        .border(
-                            1.dp,
-                            Hairline,
-                            RoundedCornerShape(24.dp),
-                        )
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    // Top row: status + big master power pill
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            GlowOrb(on = anyOn, brightness = avgB, kelvin = avgK, colorRgb = roomColorRgb, sizeDp = 42)
-                            Column {
-                                Text("Room lighting", color = TextMain, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    if (anyOn) {
-                                        "${onLights.size} lights on"
-                                    } else {
-                                        "All off"
-                                    },
-                                    color = TextSub,
-                                    fontSize = 12.sp,
-                                )
-                            }
-                        }
-
-                        OasisSwitch(
-                            label = "Room power",
-                            checked = anyOn,
-                            onChange = vm::setAllPower,
-                        )
+                // Master Room Control Panel
+                if (ui.lights.isNotEmpty()) {
+                    val scopeLabel = when {
+                        !anyOn -> "Adjusting turns on all lights"
+                        onLights.size == 1 -> "Adjusts 1 light"
+                        onLights.map { it.brightness }.distinct().size > 1 -> "Average · ${onLights.size} lights"
+                        else -> "Adjusts ${onLights.size} lights"
                     }
+                    RoomDial(avgB, scopeLabel, lightDisplayColor(true, avgK, roomColorRgb), vm::setAllBrightness)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(CardSurface.copy(alpha = 0.92f))
+                            .border(
+                                1.dp,
+                                Hairline,
+                                RoundedCornerShape(24.dp),
+                            )
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        LightingHeader(roomColorRgb, colorLights.isNotEmpty()) { roomTab = 1 }
 
-                    // Thick tactile brightness bar
-                    BrightnessBar(
-                        brightness = avgB,
-                        onChange = { vm.setAllBrightness(it) },
-                    )
-
-                    // Segmented Warmth | Color switcher
-                    SegmentedControl(
-                        labels = listOf("Warmth", "Color"),
-                        selected = roomTab,
-                        onSelect = { roomTab = it },
-                    )
-
-                    if (roomTab == 0) {
                         KelvinSpectrumSlider(
                             kelvin = avgK,
                             onChange = { vm.setAllKelvin(it, immediate = false) },
                         )
                         WarmthPresetStrip(
-                            selectedKelvin = if (anyOn && roomColorRgb == null) avgK else null,
+                            selectedKelvin = if (anyOn && colorLights.isEmpty() && onLights.all { it.kelvin == avgK }) avgK else null,
                             onSelect = { vm.setAllKelvin(it, immediate = true) },
-                        )
-                    } else {
-                        InlineColorPad(
-                            currentRgb = roomColorRgb ?: 0x2563EB,
-                            savedColors = ui.savedColors,
-                            onColorChange = { rgb, imm -> vm.setAllColor(rgb, immediate = imm) },
-                            onSaveColor = vm::saveCustomColor,
-                            onRemoveSavedColor = ::removeSavedColor,
                         )
                     }
                 }
-            }
 
-            // Individual Bulbs 2x2 Grid
-            if (ui.lights.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Your lights", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Tap to adjust", color = TextSub, fontSize = 11.sp)
-                }
+                // Individual Bulbs 2x2 Grid
+                if (ui.lights.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Individual lights", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Tap to adjust", color = TextSub, fontSize = 13.sp)
+                    }
 
-                val tileRoomPrefix = remember(ui.lights) {
-                    inferRoomTitle(ui.lights).takeIf { it != "Oasis Lights" }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ui.lights.chunked(2).forEach { pair ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            pair.forEach { light ->
-                                BulbTile(
-                                    light = light,
-                                    roomPrefix = tileRoomPrefix,
-                                    modifier = Modifier.weight(1f),
-                                    onToggle = { vm.setLightPower(light, !light.power) },
-                                    onOpen = { selectedLightId = light.id },
-                                )
-                            }
-                            if (pair.size == 1) {
-                                Spacer(Modifier.weight(1f))
+                    val tileRoomPrefix = remember(ui.lights) {
+                        inferRoomTitle(ui.lights).takeIf { it != "Oasis Lights" }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) 1 else 2
+                        ui.lights.chunked(columns).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                pair.forEach { light ->
+                                    BulbTile(
+                                        light = light,
+                                        roomPrefix = tileRoomPrefix,
+                                        modifier = Modifier.weight(1f),
+                                        onToggle = { vm.setLightPower(light, !light.power) },
+                                        onOpen = { selectedLightId = light.id },
+                                    )
+                                }
+                                if (pair.size < columns) {
+                                    Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
                     }
+                } else if (!ui.loading) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val message = when {
+                                ui.error != null -> "Could not load your lights."
+                                mainTab == 1 -> "Connect a bulb before creating a schedule."
+                                else -> "No bulbs found"
+                            }
+                            Text(message, color = TextSub, fontSize = 14.sp)
+                            TextButton(onClick = { vm.refresh() }) { Text("Refresh lights") }
+                        }
+                    }
                 }
-            } else if (!ui.loading) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 48.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("No bulbs found", color = TextSub, fontSize = 14.sp)
-                }
-            }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -552,19 +542,43 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
         if (activeLight == null) {
             SavedColorUndoHost(savedColorUndo)
         }
+        androidx.compose.material3.NavigationBar(containerColor = CardSurface,
+            windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0)) {
+            listOf("Lights", "Schedules").forEachIndexed { index, title ->
+                NavigationBarItem(
+                    selected = mainTab == index,
+                    onClick = { mainTab = index },
+                    icon = { NavMark(index == 1, mainTab == index) },
+                    label = { Text(title, color = if (mainTab == index) WarmGold else TextSub) },
+                    colors = androidx.compose.material3.NavigationBarItemDefaults.colors(indicatorColor = CardElevated),
+                )
+            }
+        }
     }
 
     // Individual Bulb Bottom Sheet
     if (activeLight != null) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        var bulbTab by remember(activeLight.id) { mutableIntStateOf(if (activeLight.colorRgb != null) 1 else 0) }
+        var bulbTab by remember(activeLight.id) { mutableIntStateOf(0) }
 
         ModalBottomSheet(
-            onDismissRequest = { selectedLightId = null },
+            modifier = Modifier.statusBarsPadding(),
+            onDismissRequest = { if (bulbTab == 1) bulbTab = 0 else selectedLightId = null },
             sheetState = sheetState,
             containerColor = CardSurface,
             dragHandle = { SheetHandle() },
         ) {
+            if (bulbTab == 1) {
+                Box(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+                    ColorEditor(
+                        title = shortBulbName(activeLight.name, inferRoomTitle(ui.lights)),
+                        currentRgb = activeLight.colorRgb, onCount = if (activeLight.power) 1 else 0,
+                        ui = ui, undo = savedColorUndo, onBack = { bulbTab = 0 },
+                        onSaveColor = vm::saveCustomColor, onRemoveSavedColor = ::removeSavedColor,
+                    ) { rgb, _ -> vm.setLightColor(activeLight, rgb, immediate = true) }
+                }
+                return@ModalBottomSheet
+            }
             Column(Modifier.fillMaxWidth().navigationBarsPadding().imePadding()) {
                 Column(
                     modifier = Modifier
@@ -619,31 +633,22 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                         }
                     }
 
+                    ui.error?.let { Text(it, color = ErrorCoral, fontSize = 13.sp) }
                     BrightnessBar(
                         brightness = activeLight.brightness,
                         onChange = { vm.setLightBrightness(activeLight, it) },
                     )
 
-                    SegmentedControl(listOf("Warmth", "Color"), selected = bulbTab, onSelect = { bulbTab = it })
+                    LightingHeader(activeLight.colorRgb, activeLight.colorRgb != null) { bulbTab = 1 }
 
-                    if (bulbTab == 0) {
-                        KelvinSpectrumSlider(
-                            kelvin = activeLight.kelvin,
-                            onChange = { vm.setLightKelvin(activeLight, it, immediate = false) },
-                        )
-                        WarmthPresetStrip(
-                            selectedKelvin = if (activeLight.power && activeLight.colorRgb == null) activeLight.kelvin else null,
-                            onSelect = { vm.setLightKelvin(activeLight, it, immediate = true) },
-                        )
-                    } else {
-                        InlineColorPad(
-                            currentRgb = activeLight.colorRgb ?: 0x2563EB,
-                            savedColors = ui.savedColors,
-                            onColorChange = { rgb, imm -> vm.setLightColor(activeLight, rgb, immediate = imm) },
-                            onSaveColor = vm::saveCustomColor,
-                            onRemoveSavedColor = ::removeSavedColor,
-                        )
-                    }
+                    KelvinSpectrumSlider(
+                        kelvin = activeLight.kelvin,
+                        onChange = { vm.setLightKelvin(activeLight, it, immediate = false) },
+                    )
+                    WarmthPresetStrip(
+                        selectedKelvin = if (activeLight.power && activeLight.colorRgb == null) activeLight.kelvin else null,
+                        onSelect = { vm.setLightKelvin(activeLight, it, immediate = true) },
+                    )
                 }
                 SavedColorUndoHost(savedColorUndo)
             }
@@ -724,9 +729,30 @@ internal fun LightSlider(
 }
 
 @Composable
+private fun LightingHeader(rgb: Int?, hasColor: Boolean, openColor: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text("Warmth", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 17.sp,
+            modifier = Modifier.weight(1f))
+        androidx.compose.material3.FilledTonalButton(
+            onClick = openColor,
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(containerColor = CardElevated, contentColor = TextMain),
+        ) {
+            val brush = if (rgb == null) Brush.sweepGradient(listOf(
+                Color(0xFFFF7972), Color(0xFFFFCF75), Color(0xFF64D8CA), Color(0xFF9677FF), Color(0xFFFF7972)
+            )) else androidx.compose.ui.graphics.SolidColor(Color(0xFF000000.toInt() or rgb))
+            Box(Modifier.size(17.dp).clip(CircleShape).background(brush))
+            Spacer(Modifier.width(8.dp))
+            Text(if (hasColor && rgb == null) "Mixed color" else "Color")
+            Icon(painterResource(R.drawable.ic_chevron_down), "Edit color", Modifier.size(16.dp).rotate(-90f))
+        }
+    }
+}
+
+@Composable
 private fun BrightnessBar(brightness: Int, onChange: (Int) -> Unit) {
     Column {
-        ControlLabel("Brightness", "$brightness%")
+        ControlLabel("Brightness · Live", "$brightness%")
         LightSlider("Brightness", brightness.toFloat().coerceIn(1f, 100f), 1f..100f) {
             onChange(it.roundToInt())
         }
@@ -747,7 +773,7 @@ internal fun SegmentedControl(labels: List<String>, selected: Int, onSelect: (In
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(CardElevated)
+            .background(BgOled)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -757,7 +783,7 @@ internal fun SegmentedControl(labels: List<String>, selected: Int, onSelect: (In
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(9.dp))
-                    .background(if (isSel) Color(0xFF2B2B34) else Color.Transparent)
+                    .background(if (isSel) Color(0xFF413A3D) else Color.Transparent)
                     .selectable(selected = isSel, role = Role.Tab) { onSelect(idx) }
                     .heightIn(min = 48.dp)
                     .padding(vertical = 12.dp),
@@ -775,9 +801,9 @@ internal fun SegmentedControl(labels: List<String>, selected: Int, onSelect: (In
 }
 
 @Composable
-internal fun KelvinSpectrumSlider(kelvin: Int, onChange: (Int) -> Unit) {
+internal fun KelvinSpectrumSlider(kelvin: Int, live: Boolean = true, onChange: (Int) -> Unit) {
     Column {
-        ControlLabel("Temperature", "${kelvin} K")
+        ControlLabel(if (live) "Temperature · Live" else "Temperature", "${kelvin} K")
         LightSlider(
             "Color temperature", kelvin.toFloat().coerceIn(1000f, 4000f), 1000f..4000f,
             gradient = Brush.horizontalGradient(listOf(kelvinToComposeColor(1000), kelvinToComposeColor(4000))),
@@ -861,43 +887,151 @@ private fun WarmthPresetStrip(selectedKelvin: Int?, onSelect: (Int) -> Unit) {
     }
 }
 
-@Composable
-private fun InlineColorPad(
-    currentRgb: Int,
-    savedColors: List<Int>,
-    onColorChange: (Int, Boolean) -> Unit,
-    onSaveColor: (Int) -> Unit,
-    onRemoveSavedColor: (Int) -> Unit,
-) {
-    var draft by remember(currentRgb) { mutableIntStateOf(currentRgb) }
-    var hexInput by remember(currentRgb) { mutableStateOf(OasisConstants.formatHex(currentRgb)) }
-    var applied by remember { mutableStateOf(false) }
-    val hsv = FloatArray(3).also { AndroidColor.colorToHSV(0xFF000000.toInt() or draft, it) }
-    // Keep hue meaningful at zero saturation so white can be tinted again.
-    var hue by remember(currentRgb) { mutableFloatStateOf(hsv[0]) }
-    val focus = LocalFocusManager.current
+private class ColorDraft(initial: Int?) {
+    var draft by mutableIntStateOf(initial ?: 0x2563EB)
+    var hexInput by mutableStateOf(OasisConstants.formatHex(draft))
+    var requested by mutableStateOf<Int?>(null)
+    var includeOff by mutableStateOf(false)
+    val valid get() = hexInput.removePrefix("#").let { it.length == 6 && it.all { c -> c in "0123456789ABCDEF" } }
+
     fun update(rgb: Int) {
         draft = rgb and 0xFFFFFF
         hexInput = OasisConstants.formatHex(draft)
-        applied = false
+        requested = null
     }
-    fun apply() {
-        val rgb = hexInput.removePrefix("#").takeIf { it.length == 6 }?.toIntOrNull(16) ?: return
-        update(rgb)
-        onColorChange(rgb, true)
-        applied = true
-        focus.clearFocus()
+}
+
+@Composable
+private fun ColorEditor(
+    title: String,
+    currentRgb: Int?,
+    onCount: Int,
+    roomCount: Int = 0,
+    ui: OasisUiState,
+    undo: SnackbarHostState,
+    onBack: () -> Unit,
+    onSaveColor: (Int) -> Unit,
+    onRemoveSavedColor: (Int) -> Unit,
+    send: (Int, Boolean) -> Unit,
+) {
+    val editor = remember { ColorDraft(currentRgb) }
+    val focus = LocalFocusManager.current
+    val mixed = onCount in 1 until roomCount
+    val all = onCount == 0 || (mixed && editor.includeOff)
+    val scopeLabel = when {
+        roomCount == 0 -> if (onCount == 0) "Turns on $title" else title
+        all && roomCount > 1 -> "Turn on all $roomCount lights"
+        all -> "Turn on 1 light"
+        onCount == roomCount -> title
+        else -> "Already on ($onCount)"
     }
-    val valid = hexInput.removePrefix("#").let { it.length == 6 && it.toIntOrNull(16) != null }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF000000.toInt() or draft)).border(1.dp, TextSub, RoundedCornerShape(12.dp)))
-            Column {
-                Text(if (applied) "Color update requested" else "Preview color", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(if (applied) "Choose another color to preview" else "Tap Apply color to update the lights", color = TextSub, fontSize = 12.sp)
+    LaunchedEffect(onCount, roomCount) { editor.includeOff = false }
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_chevron_down), "Back", Modifier.size(23.dp).rotate(90f), tint = TextMain)
+            }
+            Text("Color", color = TextMain, fontWeight = FontWeight.SemiBold, fontSize = 22.sp)
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                if (mixed) {
+                    Box {
+                        var expanded by remember { mutableStateOf(false) }
+                        TextButton(onClick = { expanded = true }) {
+                            Text(scopeLabel, color = WarmGold, modifier = Modifier.weight(1f, fill = false))
+                            Icon(painterResource(R.drawable.ic_chevron_down), "Choose lights", Modifier.size(16.dp), tint = WarmGold)
+                        }
+                        DropdownMenu(shape = RoundedCornerShape(16.dp), expanded = expanded, onDismissRequest = { expanded = false }) {
+                            listOf("Already on ($onCount)", "Turn on all $roomCount lights").forEachIndexed { i, text ->
+                                val active = editor.includeOff == (i == 1)
+                                DropdownMenuItem(
+                                    text = { Text(text, color = if (active) WarmGold else TextMain) },
+                                    trailingIcon = { if (active) Text("✓", color = WarmGold) },
+                                    modifier = Modifier.semantics { selected = active },
+                                    onClick = {
+                                        editor.includeOff = i == 1
+                                        editor.requested = null
+                                        expanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                } else Text(scopeLabel, color = TextSub, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+        ui.error?.let { Text(it, color = ErrorCoral, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxWidth().weight(1f).drawWithContent {
+            drawContent()
+            if (scroll.canScrollForward) {
+                val start = (size.height - 18.dp.toPx()).coerceAtLeast(0f)
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, BgOled), start, size.height),
+                    Offset(0f, start), Size(size.width, size.height - start))
+            }
+        }.verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 14.dp)) {
+            InlineColorPad(editor, currentRgb, ui.savedColors, onSaveColor, onRemoveSavedColor)
+        }
+        Row(
+            Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp, bottom = 12.dp)
+                .clip(CircleShape).background(CardSurface).border(1.dp, Hairline, CircleShape)
+                .padding(start = 16.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(20.dp).clip(CircleShape).background(Color(0xFF000000.toInt() or editor.draft))
+                .border(1.dp, TextMain.copy(alpha = .28f), CircleShape))
+            Spacer(Modifier.width(9.dp))
+            Text(if (editor.valid) OasisConstants.formatHex(editor.draft) else "Invalid",
+                fontFamily = FontFamily.Monospace, color = TextMain, fontSize = 14.sp)
+            Spacer(Modifier.width(18.dp))
+            Button(
+                onClick = {
+                    focus.clearFocus()
+                    editor.requested = editor.draft
+                    send(editor.draft, all)
+                },
+                enabled = editor.valid,
+                modifier = Modifier.heightIn(min = 48.dp),
+                elevation = null,
+                colors = ButtonDefaults.buttonColors(containerColor = WarmGold, contentColor = BgOled,
+                    disabledContainerColor = CardElevated, disabledContentColor = TextSub),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                shape = CircleShape,
+            ) {
+                Text("Apply", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            }
+        }
+        SavedColorUndoHost(undo)
+    }
+}
+
+@Composable
+private fun InlineColorPad(
+    editor: ColorDraft,
+    currentRgb: Int?,
+    savedColors: List<Int>,
+    onSaveColor: (Int) -> Unit,
+    onRemoveSavedColor: (Int) -> Unit,
+) = with(editor) {
+    val applied = requested == currentRgb && draft == currentRgb
+    val hsv = FloatArray(3).also { AndroidColor.colorToHSV(0xFF000000.toInt() or draft, it) }
+    // Keep hue meaningful at zero saturation so white can be tinted again.
+    var hue by remember { mutableFloatStateOf(hsv[0]) }
+    val focus = LocalFocusManager.current
+    val height = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    val compact = with(androidx.compose.ui.platform.LocalDensity.current) { height.toDp() < 660.dp }
+    Column(verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp)) {
         val preview = Color(0xFF000000.toInt() or draft)
+
+        Box(Modifier.fillMaxWidth().heightIn(min = if (compact) 76.dp else 122.dp).clip(RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(preview.copy(alpha = .45f), preview)))
+            .padding(12.dp)) {
+            Text(if (applied) "Color update requested" else "Not yet applied",
+                color = Color.White, fontSize = 13.sp,
+                modifier = Modifier.background(Color.Black.copy(alpha = .64f), RoundedCornerShape(14.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp))
+        }
         val pureHue = Color(AndroidColor.HSVToColor(floatArrayOf(hue, 1f, hsv[2])))
         Column {
             ControlLabel("Hue", "${hue.roundToInt()}\u00B0")
@@ -920,33 +1054,32 @@ private fun InlineColorPad(
                 update(AndroidColor.HSVToColor(floatArrayOf(hue, it, hsv[2])))
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        val hexField: @Composable (Modifier) -> Unit = { fieldModifier ->
             OutlinedTextField(value = hexInput, onValueChange = { raw ->
-                hexInput = "#" + raw.removePrefix("#").uppercase().filter { it in "0123456789ABCDEF" }.take(6)
-                hexInput.removePrefix("#").takeIf { it.length == 6 }?.toIntOrNull(16)?.let {
+                hexInput = raw.trim().uppercase()
+                hexInput.removePrefix("#").takeIf { it.length == 6 && it.all { digit -> digit in "0123456789ABCDEF" } }?.toIntOrNull(16)?.let {
                     draft = it
                     val changedHsv = FloatArray(3).also { v -> AndroidColor.colorToHSV(0xFF000000.toInt() or it, v) }
                     hue = changedHsv[0]
                 }
-                applied = false
+                requested = null
             }, label = { Text("Hex color") }, singleLine = true, isError = !valid,
                 supportingText = if (!valid) { { Text("Enter six hexadecimal digits") } } else null,
                 textStyle = androidx.compose.ui.text.TextStyle(color = TextMain, fontFamily = FontFamily.Monospace, fontSize = 15.sp),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { apply() }),
-                shape = RoundedCornerShape(12.dp), modifier = Modifier.weight(1f))
-            Button(
-                onClick = { apply() },
-                enabled = valid,
-                modifier = Modifier.heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = WarmGold, contentColor = BgOled),
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp),
-            ) {
-                Text("Apply color", fontWeight = FontWeight.SemiBold)
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                shape = RoundedCornerShape(12.dp), modifier = fieldModifier)
+        }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val save: @Composable () -> Unit = {
+                TextButton(onClick = { onSaveColor(draft) }, enabled = valid) { Text("Save color") }
+            }
+            if (maxWidth < 250.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale) {
+                Column { hexField(Modifier.fillMaxWidth()); save() }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    hexField(Modifier.weight(1f))
+                    save()
+                }
             }
         }
         val selectedPreset = OasisConstants.COLOR_SWATCHES.firstOrNull { it.rgb == draft }
@@ -956,9 +1089,6 @@ private fun InlineColorPad(
             val swatchHsv = FloatArray(3)
             AndroidColor.colorToHSV(0xFF000000.toInt() or rgb, swatchHsv)
             hue = swatchHsv[0]
-        }
-        TextButton(onClick = { onSaveColor(draft) }, enabled = valid) {
-            Text("Save color")
         }
         SavedColorChoices(
             colors = savedColors,
@@ -1031,25 +1161,29 @@ internal fun SavedColorChoices(
 
 @Composable
 internal fun ColorSwatchGrid(swatches: List<ColorSwatch>, selected: Int, onSelect: (Int) -> Unit) {
+    val columns = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) 2 else 4
     Column {
-        swatches.chunked(4).forEach { row ->
+        swatches.chunked(columns).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { swatch ->
                     val active = selected == swatch.rgb
-                    Box(
+                    Column(
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             .selectable(selected = active, role = Role.RadioButton) { onSelect(swatch.rgb) }
                             .semantics { contentDescription = swatch.name },
-                        contentAlignment = Alignment.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Box(
                             Modifier.size(32.dp).clip(CircleShape)
                                 .background(Color(0xFF000000.toInt() or swatch.rgb))
                                 .border(if (active) 3.dp else 1.dp, if (active) Color.White else Hairline, CircleShape),
                         )
+                        Text(swatch.name, color = if (active) WarmGold else TextSub, fontSize = 12.sp,
+                            modifier = Modifier.padding(bottom = 8.dp))
                     }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -1058,51 +1192,21 @@ internal fun ColorSwatchGrid(swatches: List<ColorSwatch>, selected: Int, onSelec
 @Composable
 private fun BulbTile(
     light: OasisLight,
-    roomPrefix: String? = null,
     modifier: Modifier = Modifier,
+    roomPrefix: String? = null,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
 ) {
-    val tint = lightDisplayColor(light.power, light.kelvin, light.colorRgb)
-    val bgBrush = if (light.power) {
-        Brush.verticalGradient(
-            listOf(tint.copy(alpha = 0.06f), CardSurface)
-        )
-    } else {
-        Brush.verticalGradient(listOf(CardSurface, CardSurface))
-    }
-
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(bgBrush)
-            .border(
-                1.dp,
-                Hairline,
-                RoundedCornerShape(20.dp),
-            )
-            .clickable(onClick = onOpen)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    val name = shortBulbName(light.name, roomPrefix)
+    Row(
+        modifier = modifier.clip(RoundedCornerShape(18.dp)).background(CardSurface)
+            .border(1.dp, Hairline, RoundedCornerShape(18.dp))
+            .clickable(onClick = onOpen).padding(start = 12.dp, end = 5.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GlowOrb(on = light.power, brightness = light.brightness, kelvin = light.kelvin, colorRgb = light.colorRgb, sizeDp = 30)
-            OasisSwitch("Power for ${shortBulbName(light.name, roomPrefix)}", light.power) { onToggle() }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                shortBulbName(light.name, roomPrefix),
-                color = TextMain,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(Modifier.weight(1f)) {
+            Text("$name ›", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
             val status = when {
                 !light.online -> "Offline"
                 !light.power -> "Off"
@@ -1114,10 +1218,11 @@ private fun BulbTile(
                 status,
                 color = if (!light.online) ErrorCoral else TextSub,
                 fontSize = 12.sp,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        PowerButton(name, light.power, onToggle)
     }
 }
 

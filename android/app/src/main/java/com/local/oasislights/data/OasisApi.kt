@@ -54,7 +54,7 @@ class OasisApi(private val store: TokenStore) {
             refreshToken = refresh,
             obtainedAtMs = System.currentTimeMillis(),
         )
-        store.save(updated)
+        store.save(updated, replacing = current)
         return updated
     }
 
@@ -78,6 +78,7 @@ class OasisApi(private val store: TokenStore) {
 
     suspend fun getLights(): Pair<List<OasisLight>, Long> = withContext(Dispatchers.IO) {
         val t0 = System.currentTimeMillis()
+        val session = store.sessionGeneration()
         val raw = authedRequestSync("GET", "/user/nodes?node_details=true")
         val rtt = System.currentTimeMillis() - t0
         val root = JSONObject(raw)
@@ -132,7 +133,7 @@ class OasisApi(private val store: TokenStore) {
             }
         }
         out.sortBy { it.name.lowercase() }
-        store.saveNodes(out)
+        store.saveNodes(out, session)
         out to rtt
     }
 

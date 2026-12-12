@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Oasis Lights"
-            android:textColor="#F4F4F5"
+            android:textColor="#FFF7EF"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -28,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Ready"
-            android:textColor="#A1A1AA"
+            android:textColor="#C2BABB"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -47,7 +47,7 @@
             android:background="@drawable/widget_btn_accent"
             android:text="All On"
             android:textAllCaps="false"
-            android:textColor="#09090B"
+            android:textColor="#111113"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -59,7 +59,7 @@
             android:background="@drawable/widget_btn_bg"
             android:text="All Off"
             android:textAllCaps="false"
-            android:textColor="#F4F4F5"
+            android:textColor="#FFF7EF"
             android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -102,7 +102,7 @@
             android:background="@drawable/widget_btn_bg"
             android:text="Bright"
             android:textAllCaps="false"
-            android:textColor="#F4F4F5"
+            android:textColor="#FFF7EF"
             android:textSize="11sp" />
     </LinearLayout>
 

@@ -48,7 +48,18 @@ class TokenStore(context: Context) {
         return SavedTokens(user, access, id, refresh, obtained)
     }
 
-    fun save(tokens: SavedTokens) {
+    // A token refresh stays in the same session. A login or sign-out invalidates late results.
+    private companion object {
+        var generation = 0L
+    }
+
+    fun sessionGeneration(): Long = synchronized(prefs) { generation }
+
+    fun save(tokens: SavedTokens, replacing: SavedTokens? = null) = synchronized(prefs) {
+        if (replacing != null && load() != replacing) {
+            throw OasisApiException(401, "Session changed")
+        }
+        if (replacing == null) generation++
         prefs.edit()
             .putString("username", tokens.username)
             .putString("access_token", tokens.accessToken)
@@ -58,11 +69,13 @@ class TokenStore(context: Context) {
             .apply()
     }
 
-    fun clear() {
+    fun clear() = synchronized(prefs) {
+        generation++
         prefs.edit().clear().apply()
     }
 
-    fun saveNodes(lights: List<OasisLight>) {
+    fun saveNodes(lights: List<OasisLight>, session: Long) = synchronized(prefs) {
+        if (session != generation || load() == null) return@synchronized
         val arr = JSONArray()
         for (l in lights) {
             arr.put(

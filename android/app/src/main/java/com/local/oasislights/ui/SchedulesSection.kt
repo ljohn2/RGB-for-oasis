@@ -3,7 +3,10 @@ package com.local.oasislights.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +56,6 @@ import com.local.oasislights.data.OasisColorSchedule
 import com.local.oasislights.data.OasisConstants
 import java.util.UUID
 import kotlin.math.abs
-import kotlin.math.pow
 import kotlin.math.roundToInt
 
 
@@ -67,13 +69,6 @@ private val FADE_OPTIONS = listOf(
     1800 to "30m",
     3600 to "60m",
 )
-
-private fun schKelvinColor(kelvin: Int): Color {
-    val t = ((kelvin - 1000) / 3000f).coerceIn(0f, 1f)
-    val g = (68 + 178 * t.toDouble().pow(0.82)).roundToInt().coerceIn(0, 255)
-    val b = (14 + 225 * t.toDouble().pow(1.38)).roundToInt().coerceIn(0, 255)
-    return Color(255, g, b)
-}
 
 private fun formatStartTime(st: AutomationStartTime): String {
     return when (st.type) {
@@ -97,7 +92,7 @@ private fun formatStartTime(st: AutomationStartTime): String {
                 h24 > 12 -> h24 - 12
                 else -> h24
             }
-            String.format("%d:%02d %s", h12, m, ampm)
+            String.format(java.util.Locale.US, "%d:%02d %s", h12, m, ampm)
         }
     }
 }
@@ -137,22 +132,23 @@ fun SchedulesContent(
     var editingColor by remember { mutableStateOf<OasisColorSchedule?>(null) }
     var isNewColor by remember { mutableStateOf(false) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Pause all schedules card
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ScheduleHighlight(automations, colorSchedules, paused)
+        // Pause only warmth schedules
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
                 .background(CardSurface)
                 .border(1.dp, if (paused) WarmGold.copy(alpha = 0.45f) else Hairline, RoundedCornerShape(20.dp))
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(if (paused) "Warmth schedules paused" else "Warmth schedules active", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (paused) "Turn on to resume" else "Runs automatically on your lights",
+                    if (paused) "Turn on to resume" else "Pause warmth without affecting color",
                     color = TextSub,
                     fontSize = 12.sp,
                 )
@@ -171,15 +167,15 @@ fun SchedulesContent(
                     .clip(RoundedCornerShape(20.dp))
                     .background(CardSurface)
                     .border(1.dp, Hairline, RoundedCornerShape(20.dp))
-                    .padding(vertical = 32.dp),
+                    .padding(horizontal = 14.dp, vertical = 32.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("No scheduled automations yet", color = TextSub, fontSize = 14.sp)
+                Text("No scheduled automations yet", textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = TextSub, fontSize = 14.sp)
             }
         } else {
             automations.forEach { auto ->
                 val isOff = auto.brightness <= 0
-                val tint = if (isOff) Color(0xFF4A4A56) else schKelvinColor(auto.temperature)
+                val tint = if (isOff) Color(0xFF4A4A56) else kelvinToComposeColor(auto.temperature)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -194,7 +190,7 @@ fun SchedulesContent(
                             isNew = false
                             editing = auto
                         }
-                        .padding(14.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -270,20 +266,20 @@ fun SchedulesContent(
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .heightIn(min = 48.dp)
+                .border(1.dp, Hairline, RoundedCornerShape(16.dp)),
         ) {
-            Text("+ Add warmth schedule", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text("+ Add warmth schedule", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
 
         // RGB Color Schedules section (runs on-device via RainMaker Schedule.Schedules)
-        Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Color schedules", color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text("${colorSchedules.size} of 10 used", color = TextSub, fontSize = 11.sp)
+            Text("On bulbs · ${colorSchedules.size}/10", color = TextSub, fontSize = 11.sp)
         }
 
         if (colorSchedules.isEmpty()) {
@@ -296,7 +292,7 @@ fun SchedulesContent(
                     .padding(vertical = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("No RGB color schedules yet", color = TextSub, fontSize = 13.sp)
+                Text("No RGB color schedules yet", textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = TextSub, fontSize = 13.sp)
             }
         } else {
             colorSchedules.forEach { cs ->
@@ -315,7 +311,7 @@ fun SchedulesContent(
                             isNewColor = false
                             editingColor = cs
                         }
-                        .padding(14.dp),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -389,7 +385,7 @@ fun SchedulesContent(
             shape = RoundedCornerShape(16.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .border(1.dp, Hairline, RoundedCornerShape(16.dp)),
         ) {
             Text("+ Add color schedule", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
@@ -430,6 +426,25 @@ fun SchedulesContent(
     }
 }
 
+@Composable
+private fun DeleteScheduleButton(kind: String, summary: String, onDelete: () -> Unit) {
+    var confirming by remember { mutableStateOf(false) }
+    TextButton(onClick = { confirming = true }) {
+        Text("Delete", color = ErrorCoral, fontWeight = FontWeight.SemiBold)
+    }
+    if (confirming) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirming = false },
+            title = { Text("Delete $kind schedule?") },
+            text = { Text(summary) },
+            confirmButton = {
+                TextButton(onClick = { confirming = false; onDelete() }) { Text("Delete", color = ErrorCoral) }
+            },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ColorScheduleEditorSheet(
@@ -447,10 +462,11 @@ private fun ColorScheduleEditorSheet(
     var colorRgb by remember(initial.id) { mutableIntStateOf(initial.colorRgb and 0xFFFFFF) }
     var hexText by remember(initial.id) { mutableStateOf(OasisConstants.formatHex(initial.colorRgb)) }
 
-    val validHex = hexText.removePrefix("#").let { it.length == 6 && it.toIntOrNull(16) != null }
+    val validHex = hexText.removePrefix("#").let { it.length == 6 && it.all { digit -> digit in "0123456789ABCDEF" } }
     val activeColor = Color(0xFF000000.toInt() or colorRgb)
 
     ModalBottomSheet(
+        modifier = Modifier.statusBarsPadding(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = CardSurface,
@@ -460,10 +476,11 @@ private fun ColorScheduleEditorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -474,12 +491,16 @@ private fun ColorScheduleEditorSheet(
                     if (isNew) "New color schedule" else "Edit color schedule",
                     color = TextMain,
                     fontSize = 18.sp,
+                    modifier = Modifier.weight(1f),
                     fontWeight = FontWeight.Bold,
                 )
                 if (!isNew) {
-                    TextButton(onClick = onDelete) {
-                        Text("Delete", color = ErrorCoral, fontWeight = FontWeight.SemiBold)
-                    }
+                    val time = formatStartTime(AutomationStartTime("fixed", initial.minutes))
+                    DeleteScheduleButton(
+                        "color",
+                        "$time · ${formatDays(initial.daysOfWeek)}\n${OasisConstants.formatHex(initial.colorRgb)} · ${initial.brightness}%",
+                        onDelete,
+                    )
                 }
             }
 
@@ -488,7 +509,7 @@ private fun ColorScheduleEditorSheet(
 
             // Color selection (Saved Colors + Built-in Swatches + Hex)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Color", color = TextSub, fontSize = 12.sp)
+                ControlLabel("Color", "Instant · No fade")
                 fun selectColor(rgb: Int) {
                     colorRgb = rgb
                     hexText = OasisConstants.formatHex(rgb)
@@ -510,10 +531,10 @@ private fun ColorScheduleEditorSheet(
                     OutlinedTextField(
                         value = hexText,
                         onValueChange = { raw ->
-                            val filtered = "#" + raw.removePrefix("#").uppercase().filter { it in "0123456789ABCDEF" }.take(6)
+                            val filtered = raw.trim().uppercase()
                             hexText = filtered
                             val clean = filtered.removePrefix("#")
-                            if (clean.length == 6) {
+                            if (clean.length == 6 && clean.all { it in "0123456789ABCDEF" }) {
                                 clean.toIntOrNull(16)?.let { colorRgb = it }
                             }
                         },
@@ -561,7 +582,7 @@ private fun ColorScheduleEditorSheet(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .heightIn(min = 50.dp),
             ) {
                 Text("Save color schedule", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
@@ -569,7 +590,7 @@ private fun ColorScheduleEditorSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ScheduleEditorSheet(
     initial: OasisAutomation,
@@ -588,6 +609,7 @@ private fun ScheduleEditorSheet(
     var fadeSec by remember(initial.id) { mutableIntStateOf(initial.fadeDuration) }
 
     ModalBottomSheet(
+        modifier = Modifier.statusBarsPadding(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = CardSurface,
@@ -597,10 +619,11 @@ private fun ScheduleEditorSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -611,12 +634,16 @@ private fun ScheduleEditorSheet(
                     if (isNew) "New warmth schedule" else "Edit warmth schedule",
                     color = TextMain,
                     fontSize = 18.sp,
+                    modifier = Modifier.weight(1f),
                     fontWeight = FontWeight.Bold,
                 )
                 if (!isNew) {
-                    TextButton(onClick = onDelete) {
-                        Text("Delete", color = ErrorCoral, fontWeight = FontWeight.SemiBold)
-                    }
+                    val target = if (initial.brightness == 0) "Lights off" else "${initial.temperature} K · ${initial.brightness}%"
+                    DeleteScheduleButton(
+                        "warmth",
+                        "${formatStartTime(initial.startTime)} · ${formatDays(initial.daysOfWeek)}\n$target · ${formatFade(initial.fadeDuration)}",
+                        onDelete,
+                    )
                 }
             }
 
@@ -658,17 +685,16 @@ private fun ScheduleEditorSheet(
                 }
             }
             if (brightness > 0) {
-                KelvinSpectrumSlider(temperature) { temperature = it }
+                KelvinSpectrumSlider(temperature, live = false) { temperature = it }
             }
 
             // Fade duration
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Fade duration", color = TextSub, fontSize = 12.sp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     FADE_OPTIONS.forEach { (sec, lbl) ->
                         val active = fadeSec == sec
@@ -679,7 +705,7 @@ private fun ScheduleEditorSheet(
                                 .border(1.dp, if (active) WarmGold.copy(alpha = 0.55f) else Hairline, RoundedCornerShape(10.dp))
                                 .selectable(selected = active, role = Role.RadioButton) { fadeSec = sec }
                                 .heightIn(min = 48.dp)
-                                .padding(horizontal = 12.dp),
+                                .padding(horizontal = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -713,7 +739,7 @@ private fun ScheduleEditorSheet(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .heightIn(min = 50.dp),
             ) {
                 Text("Save warmth schedule", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
@@ -769,7 +795,7 @@ private fun RepeatDays(daysMask: Int, onChange: (Int) -> Unit) {
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(day, color = if (active) WarmGold else TextSub, fontSize = 11.sp)
+                    Text(if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.15f) day.take(2) else day, color = if (active) WarmGold else TextSub, fontSize = 11.sp)
                 }
             }
         }
@@ -781,7 +807,7 @@ private fun StepPill(label: String, spokenLabel: String = label, onClick: () -> 
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF282832))
+            .background(Hairline)
             .semantics { contentDescription = spokenLabel }
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
@@ -789,5 +815,51 @@ private fun StepPill(label: String, spokenLabel: String = label, onClick: () -> 
         contentAlignment = Alignment.Center,
     ) {
         Text(label, color = TextMain, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+
+private data class TimedEvent(val minutes: Int, val days: Int, val detail: String, val tint: Color)
+
+@Composable
+private fun ScheduleHighlight(warmth: List<OasisAutomation>, colors: List<OasisColorSchedule>, paused: Boolean) {
+    val now by androidx.compose.runtime.produceState(java.time.LocalDateTime.now()) {
+        while (true) {
+            value = java.time.LocalDateTime.now()
+            kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L)
+        }
+    }
+    val active = warmth.filter { !paused && it.enabled && it.daysOfWeek != 0 }
+    val events = active.filter { it.startTime.type == "fixed" }.map {
+        TimedEvent(it.startTime.minutes, it.daysOfWeek,
+            if (it.brightness == 0) "Lights off" else "${it.temperature} K · ${it.brightness}%",
+            if (it.brightness == 0) TextSub else kelvinToComposeColor(it.temperature))
+    } + colors.filter { it.enabled }.map {
+        TimedEvent(it.minutes, it.daysOfWeek, "${OasisConstants.formatHex(it.colorRgb)} · ${it.brightness}%",
+            Color(0xFF000000.toInt() or it.colorRgb))
+    }
+    val next = (0..7).firstNotNullOfOrNull { offset ->
+        val bit = 1 shl ((now.dayOfWeek.value + offset) % 7)
+        events.filter { it.days and bit != 0 && (offset > 0 || it.minutes > now.hour * 60 + now.minute) }
+            .minByOrNull { it.minutes }?.let { offset to it }
+    }
+    // The cloud resolves sunrise/sunset. Never guess their order relative to local clock times.
+    val solar = active.filter { it.startTime.type != "fixed" }
+    if (next == null && solar.isEmpty()) return
+    val day = when (val offset = next?.first) {
+        null -> "Sun-based schedules"
+        0 -> "Next timed event · Today"
+        1 -> "Next timed event · Tomorrow"
+        else -> "Next timed event · ${FULL_DAY_NAMES[(now.dayOfWeek.value + offset) % 7]}"
+    }
+    val tint = next?.second?.tint ?: WarmGold
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+        .background(Brush.horizontalGradient(listOf(CardSurface, tint.copy(alpha = .33f))))
+        .padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(day, color = WarmGold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(next?.let { formatStartTime(AutomationStartTime("fixed", it.second.minutes)) }
+            ?: formatStartTime(solar.first().startTime), color = TextMain, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(next?.second?.detail ?: formatDays(solar.first().daysOfWeek), color = TextMain, fontSize = 15.sp)
+        if (solar.isNotEmpty() && next != null) Text("Sun-based schedules run separately", color = TextMain, fontSize = 13.sp)
     }
 }

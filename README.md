@@ -25,9 +25,9 @@ Sending raw sRGB values straight to linear PWM washes out mixed colors like oran
 In the Android app, RGB controls include:
 
 - Hue and saturation sliders preview a color before you send it to the room or an individual bulb.
-- Enter a `#RRGGBB` value for an exact match, then tap Apply color.
+- Enter a `#RRGGBB` value for an exact match, then tap **Apply**.
 - Choose from eight built-in swatches or tap Save color to keep your own presets. Saved colors show a swatch and its hex code in the picker and color schedule editor.
-- Room-wide color control from the master card, or per-bulb color control from any bulb's bottom sheet.
+- Tap **Undo** if you remove a saved color by mistake.
 - On-device RGB schedules via ESP RainMaker's `esp.service.schedule` (`Schedule.Schedules`). Bulbs store up to 10 color and brightness schedules locally by time of day and days of the week, so they run even when your phone is offline.
 
 See [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md) for wire payloads, firmware quirks, and calibration math.
@@ -38,30 +38,41 @@ See [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md) for wire payloads, firmware qui
 
 A standalone Kotlin and Jetpack Compose (Material 3) app that talks directly to the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. You do not need a PC or local server running.
 
-<p align="center">
-  <a href="docs/images/android-rgb-color-v1.1.1.png"><img src="docs/images/android-rgb-color-v1.1.1.png" alt="Oasis Lights Android RGB picker with hue and saturation sliders, a hex field, and a saved color swatch" width="360" /></a><br />
-  <sub><b>RGB color control</b><br />Hue and saturation sliders with hex input and a saved color swatch</sub>
-</p>
-
 <table>
   <tr>
-    <td align="center" width="50%">
-      <a href="docs/images/android-warmth-ambient-v1.1.1.png"><img src="docs/images/android-warmth-ambient-v1.1.1.png" alt="Oasis Lights Android room warmth controls with the Glow preset at 2800 K and individual bulb tiles" width="360" /></a><br />
-      <sub><b>Warmth backdrop</b><br />Temperature slider, warmth presets, and individual lights</sub>
-    </td>
-    <td align="center" width="50%">
-      <a href="docs/images/android-color-schedule-v1.1.1.png"><img src="docs/images/android-color-schedule-v1.1.1.png" alt="Oasis Lights Android color schedule editor with time, repeat days, a saved color swatch, and brightness controls" width="360" /></a><br />
-      <sub><b>Color schedule editor</b><br />Set a time, choose a color, and adjust brightness</sub>
-    </td>
+    <td align="center" width="50%"><a href="docs/images/android-home-v1.2.0.png"><img src="docs/images/android-home-v1.2.0.png" alt="Room brightness at 72% with three of four bulbs on" width="320" /></a><br />Room controls</td>
+    <td align="center" width="50%"><a href="docs/images/android-color-v1.2.0.png"><img src="docs/images/android-color-v1.2.0.png" alt="Violet preview with hue, saturation, saved colors and the Apply pill" width="320" /></a><br />RGB preview</td>
   </tr>
 </table>
 
-- OLED-dark interface whose radial background shifts to match the room's current warmth or RGB color.
-- Master control card for all lights with a brightness bar and Warmth/Color tabs, above a 2×2 grid of bulb tiles. Tapping any bulb opens a slide-up sheet for individual control.
+<details>
+<summary>See six more screenshots of bulb controls, presets and schedules</summary>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><a href="docs/images/android-target-v1.2.0.png"><img src="docs/images/android-target-v1.2.0.png" alt="RGB menu with Already on selected and the option to turn on all four lights" width="320" /></a><br />Choose lights</td>
+    <td align="center" width="50%"><a href="docs/images/android-bulb-v1.2.0.png"><img src="docs/images/android-bulb-v1.2.0.png" alt="Bulb 1 controls for brightness, warmth, color and power" width="320" /></a><br />Individual bulb</td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><a href="docs/images/android-presets-v1.2.0.png"><img src="docs/images/android-presets-v1.2.0.png" alt="Nine white presets with Glow at 2800 K selected" width="320" /></a><br />Warmth presets</td>
+    <td align="center" width="50%"><a href="docs/images/android-schedules-v1.2.0.png"><img src="docs/images/android-schedules-v1.2.0.png" alt="Next timed event and separate warmth and color schedules" width="320" /></a><br />Schedules</td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><a href="docs/images/android-warmth-v1.2.0.png"><img src="docs/images/android-warmth-v1.2.0.png" alt="Weekday schedule at 7 AM with brightness, temperature and a 15-minute fade" width="320" /></a><br />Warmth schedule</td>
+    <td align="center" width="50%"><a href="docs/images/android-auto-v1.2.0.png"><img src="docs/images/android-auto-v1.2.0.png" alt="Ocean blue at 8:15 PM with repeat days, saved colors and brightness" width="320" /></a><br />Color schedule</td>
+  </tr>
+</table>
+
+</details>
+
+- Turn the dial to adjust brightness. Brightness and warmth change as you move the controls. If some lights are off, they stay off. If all are off, adjusting either control turns them on.
+- Tap a bulb to adjust it on its own. Use the power button on the tile to switch it on or off.
+- Open **Color** to preview RGB changes. With some bulbs off, choose **Already on** to leave them off or **Turn on all** to include them. Check the swatch and hex value at the bottom, then tap **Apply**.
+- **Schedules** shows the next timed event. Sunrise and sunset schedules appear separately. Pausing warmth schedules leaves color schedules running.
 - Tunable white from `1000K` to `4000K` via a continuous Kelvin slider and all 9 Oasis warmth presets: Bright (4000K), Neutral (3600K), Soft (3200K), Glow (2800K), Amber (2400K), Candle (2000K), Dusk (1500K), Maui (1100K), and Red (1000K).
 - A Schedules tab covering both schedule types:
-  - Warmth schedules (`Automations`): fixed time or sunrise/sunset triggers (±120 min offset), repeat day masks, target brightness (`0%` turns bulbs off) and Kelvin, fade durations from `Instant` to `60m`, and a global Pause Schedules toggle.
-  - RGB color schedules (`Schedule.Schedules`): on-bulb RainMaker schedules that turn lights on and apply calibrated `Light Set` RGB values automatically.
+  - Warmth schedules (`Automations`): fixed time or sunrise/sunset triggers (±120 min offset), repeat day masks, target brightness (`0%` turns bulbs off) and Kelvin, fade durations from `Instant` to `60m`, and a pause switch for warmth schedules.
+  - RGB color schedules (`Schedule.Schedules`): on-bulb RainMaker schedules that turn lights on and apply calibrated `Light Set` RGB values instantly, without a fade.
 - Home screen widget (`OasisWidgetProvider`) with one-tap buttons for All On, All Off, Candle (2000K), Glow (2800K), and Bright (4000K).
 - Optimistic state tracking with a 35-second TTL so sliders do not snap back during the ~20-second cloud state echo delay.
 
@@ -81,7 +92,7 @@ A standard-library command-line tool to sign in, inspect RainMaker node metadata
 
 ### Android release APK
 
-1. Download the signed APK (`oasis-lights-v1.1.1.apk`) from the [GitHub Releases](https://github.com/ljohn2/oasis-lights/releases/latest) page.
+1. Download the signed APK (`oasis-lights-v1.2.0.apk`) from the [GitHub Releases](https://github.com/ljohn2/oasis-lights/releases/latest) page.
 2. Install it on your Android device (requires Android 8.0 / API 26 or newer; enable Install unknown apps if prompted).
 3. Sign in with your Oasis account email and password.
 4. Optionally, long-press your home screen, open Widgets, and add Oasis Lights for quick room presets.
