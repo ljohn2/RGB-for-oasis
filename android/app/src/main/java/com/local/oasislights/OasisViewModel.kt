@@ -24,7 +24,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
-private const val STARTUP_GRACE_MS = 1_500L
+private const val CONNECTION_GRACE_MS = 3_000L
 
 data class OasisUiState(
     val signedIn: Boolean = false,
@@ -36,6 +36,7 @@ data class OasisUiState(
     val savedColors: List<Int> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
+    val connectionWarning: String? = null,
     val lastAckMs: Long? = null,
     val lastPollMs: Long? = null,
 )
@@ -66,6 +67,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingColorSchedules: List<OasisColorSchedule>? = null
     private var pendingColorSchedulesUntilMs: Long = 0L
     private val debounceJobs = mutableMapOf<String, Job>()
+    private var screenStarted = false
     private var pollJob: Job? = null
     private var refreshJob: Job? = null
 
@@ -73,9 +75,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         val savedColors = store.loadSavedColors()
         val saved = store.load()
         if (saved != null) {
-            _state.update { it.copy(signedIn = true, username = saved.username, savedColors = savedColors) }
-            refreshLights(restoringSession = true)
-            startPolling()
+            _state.update { it.copy(signedIn = true, username = saved.username, savedColors = savedColors, loading = true) }
         } else {
             _state.update { it.copy(savedColors = savedColors) }
         }
@@ -115,9 +115,8 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(loading = true, error = null) }
             try {
                 val tokens = api.login(email, password)
-                _state.update { it.copy(signedIn = true, username = tokens.username, loading = false) }
-                refresh()
-                startPolling()
+                _state.update { it.copy(signedIn = true, username = tokens.username, loading = true) }
+                if (screenStarted) startPolling()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -141,42 +140,58 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = OasisUiState(savedColors = store.loadSavedColors())
     }
 
+    fun onScreenStarted() {
+        screenStarted = true
+        if (_state.value.signedIn) startPolling()
+    }
+
+    fun onScreenStopped() {
+        screenStarted = false
+        pollJob?.cancel()
+        refreshJob?.cancel()
+        _state.update {
+            if (it.connectionWarning == null) it
+            else it.copy(connectionWarning = null, loading = it.lights.isEmpty())
+        }
+    }
+
     private fun startPolling() {
         pollJob?.cancel()
         pollJob = viewModelScope.launch {
             while (isActive) {
+                refreshLights(automatic = true)
                 delay(10_000L)
-                if (_state.value.signedIn) {
-                    refreshLights(silent = true)
-                }
             }
         }
     }
 
-    fun refresh() = refreshLights()
+    fun refresh() = refreshLights(automatic = false)
 
-    private suspend fun loadLights(restoringSession: Boolean): Pair<List<OasisLight>, Long> {
-        if (!restoringSession) return api.getLights()
+    private fun Exception.isTransient() = this is IOException || (this is OasisApiException && code in 500..599)
+
+    private suspend fun loadLights(automatic: Boolean): Pair<List<OasisLight>, Long> {
+        if (!automatic) return api.getLights()
         val started = SystemClock.elapsedRealtime()
         try {
             return api.getLights()
         } catch (e: Exception) {
-            val transient = e is IOException || (e is OasisApiException && e.code in 500..599)
-            val remaining = STARTUP_GRACE_MS - (SystemClock.elapsedRealtime() - started)
-            if (!transient || remaining <= 0) throw e
-            // Retry a fast startup failure once. Never add another wait after a timeout.
+            val remaining = CONNECTION_GRACE_MS - (SystemClock.elapsedRealtime() - started)
+            if (!e.isTransient() || remaining <= 0) throw e
+            // Retry a fast connection failure once. Never add another wait after a timeout.
             delay(remaining)
             return api.getLights()
         }
     }
 
-    private fun refreshLights(silent: Boolean = false, restoringSession: Boolean = false) {
-        if (!_state.value.signedIn || (silent && refreshJob?.isActive == true)) return
+    private fun refreshLights(automatic: Boolean) {
+        if (!_state.value.signedIn || (automatic && refreshJob?.isActive == true)) return
         refreshJob?.cancel()
         refreshJob = viewModelScope.launch {
-            if (!silent) _state.update { it.copy(loading = true, error = null) }
+            if (!automatic) {
+                _state.update { it.copy(loading = true, error = null, connectionWarning = null) }
+            }
             try {
-                val (lights, rtt) = loadLights(restoringSession)
+                val (lights, rtt) = loadLights(automatic)
                 rawLights = lights
                 reconcilePending(lights)
                 val now = System.currentTimeMillis()
@@ -198,13 +213,21 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
                         colorSchedules = pendingColorSchedules ?: cloudColorScheds,
                         loading = false,
                         error = null,
+                        connectionWarning = null,
                         lastPollMs = rtt,
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.message ?: "Failed to load lights") }
+                if (!isActive) return@launch
+                _state.update {
+                    if (e.isTransient()) {
+                        it.copy(loading = false, connectionWarning = "Can't reach Oasis. Retrying automatically.")
+                    } else {
+                        it.copy(loading = false, connectionWarning = null, error = e.message ?: "Failed to load lights")
+                    }
+                }
             }
         }
     }

@@ -357,6 +357,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
         }
     }
 
+    val warning = ui.error ?: ui.connectionWarning
     val anyOn = ui.lights.any { it.power }
     val onLights = ui.lights.filter { it.power }
     val refLights = onLights.ifEmpty { ui.lights }
@@ -440,8 +441,9 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val onlineCount = ui.lights.count { it.online }
                         val statusColor = when {
+                            ui.connectionWarning != null -> ErrorCoral
                             onlineCount > 0 -> Color(0xFF34D399)
-                            ui.lights.isNotEmpty() || ui.error != null -> ErrorCoral
+                            ui.lights.isNotEmpty() || warning != null -> ErrorCoral
                             else -> TextSub
                         }
                         Box(
@@ -451,10 +453,11 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                                 .background(statusColor)
                         )
                         val status = when {
+                            ui.connectionWarning != null && ui.lights.isNotEmpty() -> "Showing last known status"
                             ui.lights.isNotEmpty() && mainTab == 1 -> roomTitle
                             ui.lights.isNotEmpty() -> "${onLights.size} on · $onlineCount/${ui.lights.size} online"
                             ui.loading -> "Loading lights"
-                            ui.error != null -> "Lights unavailable"
+                            warning != null -> "Lights unavailable"
                             else -> "No lights"
                         }
                         Text(status, color = TextSub, fontSize = 12.sp)
@@ -483,7 +486,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                 }
             }
 
-            if (ui.error != null) {
+            if (warning != null) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -492,7 +495,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                         .border(1.dp, ErrorCoral.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    Text(ui.error, color = ErrorCoral, fontSize = 13.sp)
+                    Text(warning, color = ErrorCoral, fontSize = 13.sp)
                 }
             }
 
@@ -591,7 +594,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             val message = when {
-                                ui.error != null -> "Could not load your lights."
+                                warning != null -> "Could not load your lights."
                                 mainTab == 1 -> "Connect a bulb before creating a schedule."
                                 else -> "No bulbs found"
                             }
@@ -699,7 +702,7 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                         }
                     }
 
-                    ui.error?.let { Text(it, color = ErrorCoral, fontSize = 13.sp) }
+                    (ui.error ?: ui.connectionWarning)?.let { Text(it, color = ErrorCoral, fontSize = 13.sp) }
                     BrightnessBar(
                         brightness = activeLight.brightness,
                         onChange = { vm.setLightBrightness(activeLight, it) },
@@ -1027,7 +1030,7 @@ private fun ColorEditor(
                 } else Text(scopeLabel, color = TextSub, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        ui.error?.let { Text(it, color = ErrorCoral, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
+        (ui.error ?: ui.connectionWarning)?.let { Text(it, color = ErrorCoral, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp)) }
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxWidth().weight(1f).drawWithContent {
             drawContent()

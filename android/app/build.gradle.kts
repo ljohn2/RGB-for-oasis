@@ -29,7 +29,7 @@ android {
         applicationId = "com.local.oasislights"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
+        versionCode = 8
         versionName = "1.2.0"
     }
 

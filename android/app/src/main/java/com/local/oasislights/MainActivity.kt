@@ -18,4 +18,14 @@ class MainActivity : ComponentActivity() {
             OasisRoot(vm)
         }
     }
+
+    override fun onStart() {
+        super.onStart()
+        vm.onScreenStarted()
+    }
+
+    override fun onStop() {
+        vm.onScreenStopped()
+        super.onStop()
+    }
 }
