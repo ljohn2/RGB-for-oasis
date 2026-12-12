@@ -2,6 +2,8 @@
 
 This document covers the Oasis ESP RainMaker cloud endpoints, authentication lifecycle, state synchronization strategy, Warmth `Automations` schema, and the local Python bridge HTTP API.
 
+These are unofficial interfaces. Read the [interoperability notice](../NOTICE.md) and [privacy notes](../README.md#disclaimer-liability-and-privacy) before using them. Use fictional values in examples and never post raw device responses or authorization headers.
+
 ---
 
 ## 1. Cloud API Overview
@@ -30,7 +32,9 @@ POST /v1/login2
   "refreshtoken": "<refresh_token>"
 }
 ```
-Subsequent requests pass the bare `access_token` in the `Authorization` header (no `Bearer ` prefix). Both the Android client and Python tools proactively refresh tokens older than ~50 minutes and automatically retry once on HTTP `401`/`403`.
+Android sends the access token in the `Authorization` header for device requests. It sends the username and refresh token to the sign-in endpoint to renew the session. It refreshes tokens older than 50 minutes and retries once after a `401` or `403` response.
+
+The Python CLI and bridge read and update a shared local token file. Depending on the sign-in flow and the API response, the Python tools can use an access or ID token for device requests. Password sessions use the refresh flow above. OAuth sessions use the Oasis Cognito token endpoint. The web app sends commands to the local bridge, which makes the cloud requests.
 
 ---
 

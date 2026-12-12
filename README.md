@@ -111,7 +111,7 @@ Requires Python 3.10 or newer and uses only the standard library, so you do not 
    ```bash
    python oasis_probe.py login your-email@example.com
    ```
-   Tokens are saved locally in `%LOCALAPPDATA%\oasis\tokens.json` on Windows or `~/oasis/tokens.json` on macOS and Linux, outside this repository.
+   The Python tools store session tokens in plain text in `%LOCALAPPDATA%\oasis\tokens.json` on Windows or `~/oasis/tokens.json` on macOS and Linux, outside this repository. Keep that file private.
 
 2. Inspect or control bulbs from the terminal:
    ```bash
@@ -125,10 +125,12 @@ Requires Python 3.10 or newer and uses only the standard library, so you do not 
    ```bash
    python oasisd.py --host 127.0.0.1 --port 8765
    ```
-   Open `http://127.0.0.1:8765` in your browser, or install it as a PWA on your phone.
+   Open `http://127.0.0.1:8765` on the computer running the bridge. This address works only on that computer. The bridge still uses the Oasis cloud.
 
 ## Documentation
 
+- [Interoperability notice](NOTICE.md) explains how the clients use the Oasis cloud and what the project license covers.
+- [Contributor guidelines](CONTRIBUTING.md) explain how to report a bug or share a test without publishing private data.
 - [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md): 5-channel `Light Set` RGB payloads, SM5235E calibration math, and on-device RainMaker RGB schedules.
 - [docs/API_AND_ARCHITECTURE.md](docs/API_AND_ARCHITECTURE.md): RainMaker cloud API endpoints, token refresh, Warmth `Automations` schema, optimistic UI reconciliation, and local bridge HTTP API.
 - [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md): building debug and signed release APKs from source with Gradle.
@@ -170,7 +172,11 @@ Afterglow is an independent project. It is not affiliated with, sponsored by or 
 
 Use Afterglow only with accounts and lights you own or have permission to control. Its unofficial interfaces may change or stop working. To the extent permitted by law, the developer disclaims liability for hardware damage, account restrictions or loss of service. Review the [Oasis terms of service](https://heyoasis.com/en/terms). Afterglow’s MIT license covers the project’s own software. It does not grant rights to third-party brands, firmware, hardware designs or services.
 
-Your Oasis credentials are sent only to the Oasis ESP RainMaker authentication endpoint. Tokens stay on your device (`SharedPreferences` with `allowBackup="false"` on Android, or your local user directory for the Python tools). There is no telemetry or third-party analytics.
+**Android.** When you sign in, Afterglow sends your email and password directly to the Oasis cloud. It saves your email, session tokens and cached bulb details in app-private storage on your phone. It sends an access token to Oasis with device requests and a refresh token to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
+
+**Python CLI and local web app.** The CLI supports password sign-in and an optional browser-based OAuth flow. The CLI and bridge share a local `tokens.json` file and send tokens to the Oasis services to authorize requests and renew sessions. The CLI can also write sign-in state and device details to `pkce.json`, `nodes_raw.json` and `nodes.json`. Keep those files private. Signing out on Android does not clear them.
+
+Afterglow does not run a separate login server or collect usage analytics. See the [interoperability notice](NOTICE.md) for the scope of the tools and the [API guide](docs/API_AND_ARCHITECTURE.md) for technical details.
 
 ## FAQ
 
@@ -191,12 +197,13 @@ No. The Android app communicates directly with the Oasis ESP RainMaker cloud ove
 **Do RGB color schedules run when my phone is offline?**
 Yes. RGB schedules are stored directly on the bulbs via ESP RainMaker's `esp.service.schedule` service (up to 10 schedules per bulb), so they trigger on time even if your phone is off or away from home.
 
-**Are my Oasis login credentials shared with any third party?**
-No. Credentials are sent only to the Oasis ESP RainMaker authentication endpoint, and tokens are stored locally on your device.
+**Who receives my sign-in information?**
+
+The Android app sends your email and password to Oasis for sign-in. The app stores session tokens locally and sends them to Oasis when needed. See [privacy and storage details](#disclaimer-liability-and-privacy) for Android and Python.
 
 ## Questions and comments
 
-If you have questions, comments, or bug reports, open an issue on the [GitHub Issues](https://github.com/ljohn2/RGB-for-oasis/issues) page.
+Use [GitHub Issues](https://github.com/ljohn2/RGB-for-oasis/issues) for questions and bug reports. Before attaching logs or screenshots, [remove account and device details](CONTRIBUTING.md#reporting-a-problem).
 
 ## License
 

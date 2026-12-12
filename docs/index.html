@@ -54,7 +54,7 @@
           <a href="#install">Installation guide ↓</a>
         </div>
         <p class="small">v1.2.0 &nbsp;·&nbsp; Android 8.0+ &nbsp;·&nbsp; Free and open source</p>
-        <p class="notice">Afterglow is independent. Oasis and Mixtiles do not make or endorse it. <a href="#compatibility">Check compatibility and risks</a>.</p>
+        <p class="notice">Afterglow is independent. Oasis and Mixtiles do not make or endorse it. <a href="#compatibility">Compatibility and risks</a> · <a href="#privacy">Sign-in privacy</a></p>
       </div>
       <div class="art" id="preview">
         <div class="glow"></div>
@@ -228,6 +228,11 @@
           <p>RGB control has been tested on <a href="https://heyoasis.com/">Oasis Ambient</a> hardware. Compatibility with other HeyOasis bulbs depends on the hardware and firmware. <a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/docs/RGB_PROTOCOL.md">Read the RGB protocol notes</a>.</p>
           <p>Use Afterglow only with accounts and lights you own or have permission to control. Its unofficial interfaces may change or stop working. To the extent permitted by law, the developer disclaims liability for hardware damage, account restrictions or loss of service. Review the <a href="https://heyoasis.com/en/terms">Oasis terms of service</a> before signing in.</p>
         </details>
+        <details id="privacy">
+          <summary>What happens when I sign in?</summary>
+          <p>Afterglow sends your email and password directly to the Oasis cloud. The Android app stores session tokens on your phone and sends them to Oasis to authorize requests and renew your session.</p>
+          <p>Signing out clears the local account details and cached bulb information. Your saved colors stay on the phone. The Python tools store their own session files on your computer. <a href="https://github.com/ljohn2/RGB-for-oasis#disclaimer-liability-and-privacy">Read the privacy notes</a>.</p>
+        </details>
         <details><summary>How do I change the color of just one lamp?</summary>
           <p>Tap its tile under Individual lights, then choose Color. Move the hue and saturation sliders or enter a hex code. Tap Apply to send it to that lamp. Save color keeps the swatch on your phone for later.</p></details>
         <details><summary>Will a room color turn every light on?</summary>
@@ -241,7 +246,7 @@
       </div>
     </section>
   </main>
-  <footer><span>Afterglow · Unofficial</span><a href="https://github.com/ljohn2/RGB-for-oasis/issues">Questions and bugs</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/LICENSE">MIT license</a><a href="https://github.com/ljohn2/RGB-for-oasis#attributions">Credits</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/android/app/src/main/assets/THIRD_PARTY_NOTICES.txt">Third-party notices</a></footer>
+  <footer><span>Afterglow · Unofficial</span><a href="https://github.com/ljohn2/RGB-for-oasis/issues">Questions and bugs</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/LICENSE">MIT license</a><a href="https://github.com/ljohn2/RGB-for-oasis#attributions">Credits</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/android/app/src/main/assets/THIRD_PARTY_NOTICES.txt">Third-party notices</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/NOTICE.md">Interoperability</a></footer>
   <script src="preview.js?v=2"></script>
 </body>
 </html>
