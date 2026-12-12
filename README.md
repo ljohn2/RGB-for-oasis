@@ -1,12 +1,14 @@
-# Afterglow — Unofficial RGB controller for Oasis lights
+# Afterglow for Oasis lights (unofficial RGB controller)
 
 [![Latest Release](https://img.shields.io/github/v/release/ljohn2/RGB-for-oasis?label=Android%20APK)](https://github.com/ljohn2/RGB-for-oasis/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84.svg)](https://github.com/ljohn2/RGB-for-oasis/releases/latest)
 
-Set a custom RGB color on one [Oasis Ambient lamp](https://heyoasis.com), dim the lights that are on, or schedule a favorite color for 8 PM. Afterglow for Android includes a home screen widget and works without a computer. For desktop control and automation, use the [Python CLI or local web app (PWA)](#python-cli-and-local-bridge).
+Pick a custom RGB color for one [Oasis Ambient lamp](https://heyoasis.com) or schedule the whole room to turn blue at 8 PM. If three lamps are on and one is off, you can dim the three without turning the fourth back on.
 
-**[Explore the app and try the color preview](https://ljohn2.github.io/RGB-for-oasis/#preview)** · [Download the latest Android APK](https://github.com/ljohn2/RGB-for-oasis/releases/latest) · [See all eight screenshots](#android-app-android)
+Afterglow runs on Android without a computer and includes a home screen widget. For desktop control or automation, use the [Python CLI or local web app (PWA)](#python-cli-and-local-bridge).
+
+[Try the color preview](https://ljohn2.github.io/RGB-for-oasis/#preview) · [Download the latest Android APK](https://github.com/ljohn2/RGB-for-oasis/releases/latest) · [See all eight screenshots](#android-app-android)
 
 > [!WARNING]
 > **Unofficial software. Use at your own risk.**
@@ -16,21 +18,21 @@ Set a custom RGB color on one [Oasis Ambient lamp](https://heyoasis.com), dim th
 
 ## RGB color control
 
-Oasis lights (tested on Oasis Ambient hardware) use an ESP32-C6 microcontroller and an SM5235E 5-channel LED driver (`red`, `green`, `blue`, `cold`, `warm`) running ESP RainMaker. On the tested lamps, the firmware accepts direct five-channel PWM writes through the `Light Set` parameter for custom RGB colors.
+Open **Color** for a room or a single bulb. Use the hue and saturation sliders to preview a color, pick one of eight swatches or enter a `#RRGGBB` value. Tap **Apply** when you're ready to change the lights.
 
-Sending raw sRGB values straight to linear PWM washes out mixed colors like orange, purple, pink, and cyan, and lets the green and blue emitters overpower red. Both the Android app and the Python bridge convert colors before sending them to the SM5235E driver:
+Tap **Save color** to keep a swatch and its hex code in both the picker and the color schedule editor. If you remove one by mistake, tap **Undo**.
 
-- sRGB to linear gamma (`γ = 2.2`) so mixed hues match the picker.
-- Brightness scaling of `(brightness / 100)^1.6` with a `0.02` floor so dimming stays even at low levels.
-- Per-channel gain trim (`R = 1.0`, `G = 0.72`, `B = 0.85`) to balance the green and blue LEDs against red.
+Each bulb can store up to 10 schedules for color and brightness. Choose a time and the days you want it to repeat. ESP RainMaker stores these schedules on the bulb through `esp.service.schedule` (`Schedule.Schedules`), so they run even when your phone is offline.
 
-In the Android app, RGB controls include:
+### How the app matches the color you picked
 
-- Hue and saturation sliders preview a color before you send it to the room or an individual bulb.
-- Enter a `#RRGGBB` value for an exact match, then tap **Apply**.
-- Choose from eight built-in swatches or tap Save color to keep your own presets. Saved colors show a swatch and its hex code in the picker and color schedule editor.
-- Tap **Undo** if you remove a saved color by mistake.
-- On-device RGB schedules via ESP RainMaker's `esp.service.schedule` (`Schedule.Schedules`). Bulbs store up to 10 color and brightness schedules locally by time of day and days of the week, so they run even when your phone is offline.
+The Oasis Ambient lamps tested with Afterglow use an ESP32-C6 microcontroller running ESP RainMaker and an SM5235E LED driver. The firmware accepts PWM values for five channels (`red`, `green`, `blue`, `cold`, `warm`) through `Light Set`.
+
+Sending sRGB values straight to the driver washes out orange, purple, pink and cyan. Green and blue can overpower red. The Android app and Python bridge make the same adjustments before sending a color.
+
+- Convert sRGB to linear values with `γ = 2.2` so mixed colors look closer to the picker.
+- Scale brightness by `(brightness / 100)^1.6` with a minimum of `0.02` for smoother dimming at low levels.
+- Balance the LEDs with a separate gain for each channel (`R = 1.0`, `G = 0.72`, `B = 0.85`).
 
 See [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md) for wire payloads, firmware quirks, and calibration math.
 
@@ -38,7 +40,7 @@ See [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md) for wire payloads, firmware qui
 
 ### Android app (`android/`)
 
-A standalone Kotlin and Jetpack Compose (Material 3) app that talks directly to the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. You do not need a PC or local server running.
+The Android app uses Kotlin and Jetpack Compose (Material 3). It connects directly to the Oasis ESP RainMaker cloud over Wi-Fi or mobile data.
 
 <table>
   <tr>
@@ -67,28 +69,46 @@ A standalone Kotlin and Jetpack Compose (Material 3) app that talks directly to 
 
 </details>
 
-- Turn the dial to adjust brightness. Brightness and warmth change as you move the controls. If some lights are off, they stay off. If all are off, adjusting either control turns them on.
-- Tap a bulb to adjust it on its own. Use the power button on the tile to switch it on or off.
-- Open **Color** to preview RGB changes. With some bulbs off, choose **Already on** to leave them off or **Turn on all** to include them. Check the swatch and hex value at the bottom, then tap **Apply**.
-- **Schedules** shows the next timed event. Sunrise and sunset schedules appear separately. Pausing warmth schedules leaves color schedules running.
-- Tunable white from `1000K` to `4000K` via a continuous Kelvin slider and all 9 Oasis warmth presets: Bright (4000K), Neutral (3600K), Soft (3200K), Glow (2800K), Amber (2400K), Candle (2000K), Dusk (1500K), Maui (1100K), and Red (1000K).
-- A Schedules tab covering both schedule types:
-  - Warmth schedules (`Automations`): fixed time or sunrise/sunset triggers (±120 min offset), repeat day masks, target brightness (`0%` turns bulbs off) and Kelvin, fade durations from `Instant` to `60m`, and a pause switch for warmth schedules.
-  - RGB color schedules (`Schedule.Schedules`): on-bulb RainMaker schedules that turn lights on and apply calibrated `Light Set` RGB values instantly, without a fade.
-- Home screen widget (`OasisWidgetProvider`) with one-tap buttons for All On, All Off, Candle (2000K), Glow (2800K), and Bright (4000K).
-- Optimistic state tracking with a 35-second TTL so sliders do not snap back during the ~20-second cloud state echo delay.
+Turn the dial to change brightness or move the temperature slider to adjust warmth. Both take effect as you move the control. If some bulbs are off, they stay off. If every bulb is off, either control turns them all on.
+
+Tap a bulb's tile to adjust it individually. The power button on the tile switches just that bulb on or off.
+
+In **Color**, choose **Already on** to leave unlit bulbs off when others are on. Choose **Turn on all** to include every bulb. Check the swatch and hex code at the bottom, then tap **Apply**.
+
+The warmth slider covers `1000K` to `4000K`. You can also choose one of nine Oasis presets.
+
+| Preset | Temperature |
+| --- | ---: |
+| Bright | 4000 K |
+| Neutral | 3600 K |
+| Soft | 3200 K |
+| Glow | 2800 K |
+| Amber | 2400 K |
+| Candle | 2000 K |
+| Dusk | 1500 K |
+| Maui | 1100 K |
+| Red | 1000 K |
+
+**Schedules** shows the next timed event and lists sunrise and sunset separately. Pausing warmth schedules leaves color schedules running.
+
+- Warmth schedules (`Automations`) can start at a fixed time or up to 120 minutes before or after sunrise or sunset. Pick the repeat days, temperature in Kelvin and brightness. Set brightness to `0%` to turn the lights off. Fade times range from `Instant` to `60m`.
+- RGB schedules (`Schedule.Schedules`) run on the bulbs through RainMaker. They turn the lights on and apply the calibrated `Light Set` color immediately, without a fade.
+
+The home screen widget (`OasisWidgetProvider`) gives you one-tap access to All On, All Off, Candle (2000 K), Glow (2800 K) and Bright (4000 K).
+
+The cloud can take about 20 seconds to report a change. To keep the sliders from jumping back, the app remembers your last adjustment for up to 35 seconds.
 
 ### Local Python bridge and PWA (`oasisd.py` and `web/`)
 
-Uses only the Python standard library, with no third-party dependencies.
+The bridge runs at `http://127.0.0.1:8765` and uses only the Python standard library. It polls for changes in the background, refreshes tokens automatically and shows your adjustments while it waits for the cloud to confirm them. It uses the same RGB calibration as the Android app.
 
-- Runs a local HTTP bridge at `http://127.0.0.1:8765` with background polling, automatic token refresh, optimistic writes, and calibrated RGB output.
-- Serves an installable mobile PWA (`web/index.html`, `manifest.webmanifest`, `sw.js`) with master and per-bulb brightness, Kelvin, warmth presets, 8 RGB swatches, and a custom color picker.
-- Exposes JSON endpoints (`/api/lights`, `/api/all/set`, `/api/light/<id>/set`, `/api/refresh`) for scripts, dashboards, or remote access over Tailscale (`tailscale serve --bg 8765`).
+You can install the mobile web app (`web/index.html`, `manifest.webmanifest`, `sw.js`) as a PWA. Adjust brightness and color temperature in Kelvin for one bulb or the whole room. Choose a warmth preset, pick one of eight RGB swatches or mix a custom color.
+
+Scripts and dashboards can use the JSON endpoints `/api/lights`, `/api/all/set`, `/api/light/<id>/set` and `/api/refresh`. For remote access over Tailscale, run `tailscale serve --bg 8765`.
 
 ### Python CLI (`oasis_probe.py`)
 
-A standard-library command-line tool to sign in, inspect RainMaker node metadata and parameters, and control individual bulbs from the terminal.
+Use the CLI to sign in, inspect RainMaker node metadata and parameters, or control a single bulb from the terminal. It uses only the Python standard library.
 
 ## Installation and quick start
 
@@ -97,23 +117,23 @@ Afterglow was previously called Oasis Lights. Install the updated APK over the p
 ### Android release APK
 
 1. Download the signed APK (`afterglow-v1.2.0.apk`) from the [GitHub Releases](https://github.com/ljohn2/RGB-for-oasis/releases/latest) page.
-2. Install it on your Android device (requires Android 8.0 / API 26 or newer; enable Install unknown apps if prompted).
+2. Open the APK on Android 8.0 (API 26) or newer. If Android asks, allow **Install unknown apps**.
 3. Sign in with your Oasis account email and password.
-4. Optionally, long-press your home screen, open Widgets, and add Afterglow for quick room presets.
+4. For quick access to room presets, long-press the home screen, open **Widgets** and add Afterglow.
 
 To build the Android app from source, see [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md).
 
 ### Python CLI and local bridge
 
-Requires Python 3.10 or newer and uses only the standard library, so you do not need to run `pip install`.
+Use Python 3.10 or newer. Both tools use the standard library, so you can skip `pip install`.
 
-1. Sign in once:
+1. Sign in once.
    ```bash
    python oasis_probe.py login your-email@example.com
    ```
-   The Python tools store session tokens in plain text in `%LOCALAPPDATA%\oasis\tokens.json` on Windows or `~/oasis/tokens.json` on macOS and Linux, outside this repository. Keep that file private.
+   Keep the session file private. The Python tools store tokens as plain text in `%LOCALAPPDATA%\oasis\tokens.json` on Windows or `~/oasis/tokens.json` on macOS and Linux, outside this repository.
 
-2. Inspect or control bulbs from the terminal:
+2. Inspect or control bulbs from the terminal.
    ```bash
    python oasis_probe.py probe
    python oasis_probe.py set 0 Power true
@@ -121,7 +141,7 @@ Requires Python 3.10 or newer and uses only the standard library, so you do not 
    python oasis_probe.py set 0 CCT 2400
    ```
 
-3. Start the local bridge and PWA:
+3. Start the local bridge and PWA.
    ```bash
    python oasisd.py --host 127.0.0.1 --port 8765
    ```
@@ -129,11 +149,11 @@ Requires Python 3.10 or newer and uses only the standard library, so you do not 
 
 ## Documentation
 
-- [Interoperability notice](NOTICE.md) explains how the clients use the Oasis cloud and what the project license covers.
-- [Contributor guidelines](CONTRIBUTING.md) explain how to report a bug or share a test without publishing private data.
-- [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md): 5-channel `Light Set` RGB payloads, SM5235E calibration math, and on-device RainMaker RGB schedules.
-- [docs/API_AND_ARCHITECTURE.md](docs/API_AND_ARCHITECTURE.md): RainMaker cloud API endpoints, token refresh, Warmth `Automations` schema, optimistic UI reconciliation, and local bridge HTTP API.
-- [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md): building debug and signed release APKs from source with Gradle.
+- The [interoperability notice](NOTICE.md) explains how Afterglow uses the Oasis cloud and what the license covers.
+- Follow the [contributor guidelines](CONTRIBUTING.md) to report a bug or share a test without exposing private data.
+- [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md) covers five-channel `Light Set` commands, SM5235E calibration and RainMaker RGB schedules.
+- [docs/API_AND_ARCHITECTURE.md](docs/API_AND_ARCHITECTURE.md) explains the RainMaker cloud endpoints, token refresh, warmth `Automations`, how the app reconciles changes with the cloud and the local bridge HTTP API.
+- Follow [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md) to build debug and signed release APKs with Gradle.
 
 ## Repository layout
 
@@ -159,12 +179,12 @@ Requires Python 3.10 or newer and uses only the standard library, so you do not 
 
 [Third-party notices and license texts](android/app/src/main/assets/THIRD_PARTY_NOTICES.txt) are also available in the app under **About Afterglow → Third-party notices**.
 
-This project relies on reverse-engineering and protocol documentation published by other open-source contributors:
+Afterglow draws on reverse engineering and protocol documentation from two open-source projects.
 
-- [longweekendprojects/oasis-lights](https://github.com/longweekendprojects/oasis-lights) (MIT License): Oasis ESP RainMaker cloud API endpoints, authentication flow, and warmth presets.
-- [malpern/oasis-lights-mac](https://github.com/malpern/oasis-lights-mac) and [Oasis Lights: An Unofficial Technical Field Guide](https://malpern.github.io/oasis-lights-mac/) (MIT License): Oasis Ambient hardware and firmware teardown (ESP32-C6 and SM5235E 5-channel LED driver), local Bluetooth Mesh RGB findings, and the `Automations` schedule protocol.
-- Espressif ESP RainMaker: cloud device parameter API and on-device `esp.service.schedule` service used by Oasis Ambient bulbs.
-- Android Jetpack Compose, Material 3, and Kotlin Coroutines (Apache 2.0 License): UI and concurrency libraries used by the Android app.
+- [longweekendprojects/oasis-lights](https://github.com/longweekendprojects/oasis-lights) documents the Oasis ESP RainMaker cloud endpoints, sign-in process and warmth presets (MIT License).
+- [malpern/oasis-lights-mac](https://github.com/malpern/oasis-lights-mac) and [Oasis Lights: An Unofficial Technical Field Guide](https://malpern.github.io/oasis-lights-mac/) cover the Oasis Ambient hardware and firmware teardown, including the ESP32-C6 and SM5235E five-channel LED driver. They also document local Bluetooth Mesh RGB control and the `Automations` schedule protocol (MIT License).
+
+Afterglow uses Espressif ESP RainMaker's cloud device parameter API and the bulbs' `esp.service.schedule` service. The Android app uses Jetpack Compose and Material 3 for the interface and Kotlin Coroutines for background work (Apache 2.0 License).
 
 ## Disclaimer, liability, and privacy
 
@@ -172,9 +192,9 @@ Afterglow is an independent project. It is not affiliated with, sponsored by or 
 
 Use Afterglow only with accounts and lights you own or have permission to control. Its unofficial interfaces may change or stop working. To the extent permitted by law, the developer disclaims liability for hardware damage, account restrictions or loss of service. Review the [Oasis terms of service](https://heyoasis.com/en/terms). Afterglow’s MIT license covers the project’s own software. It does not grant rights to third-party brands, firmware, hardware designs or services.
 
-**Android.** When you sign in, Afterglow sends your email and password directly to the Oasis cloud. It saves your email, session tokens and cached bulb details in app-private storage on your phone. It sends an access token to Oasis with device requests and a refresh token to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
+When you sign in on Android, Afterglow sends your email and password directly to the Oasis cloud. It saves your email, session tokens and cached bulb details in private app storage on your phone. Afterglow sends an access token to Oasis with each device request and a refresh token when it needs to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
 
-**Python CLI and local web app.** The CLI supports password sign-in and an optional browser-based OAuth flow. The CLI and bridge share a local `tokens.json` file and send tokens to the Oasis services to authorize requests and renew sessions. The CLI can also write sign-in state and device details to `pkce.json`, `nodes_raw.json` and `nodes.json`. Keep those files private. Signing out on Android does not clear them.
+On a computer, you can sign in through the Python CLI with a password or use OAuth in your browser. The CLI and bridge share a local `tokens.json` file and send tokens to the Oasis services to authorize requests and renew sessions. The CLI can also write sign-in state and device details to `pkce.json`, `nodes_raw.json` and `nodes.json`. Keep those files private. Signing out on Android does not clear them.
 
 Afterglow does not run a separate login server or collect usage analytics. See the [interoperability notice](NOTICE.md) for the scope of the tools and the [API guide](docs/API_AND_ARCHITECTURE.md) for technical details.
 
@@ -186,16 +206,19 @@ Open the [latest release](https://github.com/ljohn2/RGB-for-oasis/releases/lates
 
 **Can I change the color of one lamp without turning on the others?**
 
-Tap the lamp under **Individual lights**, open **Color**, choose a preset or enter a hex code, then tap **Apply**. For room control, choose **Already on** to leave switched-off lamps alone when at least one lamp is on.
+Tap the lamp under **Individual lights**, open **Color**, choose a preset or enter a hex code, then tap **Apply**. If some lamps are on and others are off, **Already on** changes the color of just the lit lamps.
 
 **Which Oasis lights support RGB color?**
-RGB control has been tested on Oasis Ambient lamps. Other HeyOasis smart bulbs may behave differently depending on their hardware and firmware. The tested hardware uses an SM5235E 5-channel LED driver with dedicated red, green, blue, cold white, and warm white channels. This app writes calibrated RGB values directly to the firmware's `Light Set` parameter over ESP RainMaker.
+
+RGB control has been tested on Oasis Ambient lamps. Compatibility with other HeyOasis bulbs depends on their hardware and firmware. On the tested lamps, Afterglow sends calibrated RGB values through ESP RainMaker to the firmware's `Light Set` parameter. The SM5235E driver has five channels for red, green, blue, cold white and warm white.
 
 **Does the Android app require a computer or local server?**
+
 No. The Android app communicates directly with the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. The Python bridge (`oasisd.py`) and CLI (`oasis_probe.py`) are optional tools for desktop, web/PWA, or scripted control.
 
 **Do RGB color schedules run when my phone is offline?**
-Yes. RGB schedules are stored directly on the bulbs via ESP RainMaker's `esp.service.schedule` service (up to 10 schedules per bulb), so they trigger on time even if your phone is off or away from home.
+
+Yes. Each bulb stores up to 10 RGB schedules through ESP RainMaker's `esp.service.schedule` service. The schedules run even if your phone is off or you're away from home.
 
 **Who receives my sign-in information?**
 

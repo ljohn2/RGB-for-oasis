@@ -5,14 +5,14 @@ Verify the APK signature and checksum before publishing. -->
 
 [Download the Android APK](APK_URL) · [SHA-256 checksum](CHECKSUM_URL) · [Installation guide](https://ljohn2.github.io/RGB-for-oasis/#install)
 
-**Android MIN_VERSION or newer.** Describe what an Oasis Ambient owner can do with this release and how to try it.
+**Android MIN_VERSION or newer.** Explain how to try the main change on an Oasis Ambient lamp.
 
 <img src="SCREENSHOT_URL" width="280" alt="Describe the featured Android screen">
 
 ### What changed
 
-- Describe the most useful change first.
-- Note fixes, known issues and any upgrade steps.
+- Name the control that changed and explain what it does now.
+- Mention fixes, known issues and any steps needed to upgrade.
 
 [See the app screenshots](https://github.com/ljohn2/RGB-for-oasis#android-app-android)
 
