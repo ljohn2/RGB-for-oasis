@@ -1,0 +1,119 @@
+:root {
+  color-scheme: dark;
+  --ink: #fff7ed;
+  --accent: #ffbf82;
+  --muted: #c9bfbd;
+  --rule: #ffffff22;
+  background: radial-gradient(ellipse 65% 750px at 14% 0%, #49261b66, transparent) #141214;
+  color: var(--ink);
+  font: 17px/1.55 "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box }
+body { margin: auto; width: min(1120px, 89%); }
+a { color: var(--accent); text-underline-offset: .24em; text-decoration-thickness: 1px }
+a:hover { color: white }
+:focus-visible { outline: 3px solid white; outline-offset: 4px }
+.skip { position: absolute; top: -80px; padding: 8px; background: #141214; z-index: 2 }
+.skip:focus { top: 0 }
+header, nav, .brand, .actions, .button, footer { display: flex; align-items: center }
+header, footer { gap: 24px; padding: 24px 0 }
+header { justify-content: space-between }
+nav { gap: clamp(18px, 3vw, 42px) }
+nav a, .brand, .button, footer a { text-decoration: none; color: var(--ink) }
+nav a, footer { font-size: .9rem }
+nav a:hover, footer a:hover { color: var(--accent) }
+.brand { gap: 10px; font-weight: 650; font-size: 1.18rem; letter-spacing: -.04em }
+section { border-top: 1px solid var(--rule); padding: 76px 0; scroll-margin-top: 10px }
+.hero, .split { display: grid; grid-template-columns: 1fr 1fr; align-items: center }
+.hero { padding: 40px 0 55px; min-height: 690px }
+p, li, figcaption { color: var(--muted); max-width: 62ch }
+.label { font-size: .74rem; text-transform: uppercase; font-weight: 650; letter-spacing: .15em; color: var(--accent); margin: 0 0 20px }
+h1, h2 { font-weight: 600; letter-spacing: -.06em; line-height: 1.03; margin: 0; text-wrap: balance }
+h1 { font-size: clamp(3rem, 6.55vw, 5.25rem) }
+em { font: inherit; color: var(--accent) }
+h2 { font-size: clamp(2.1rem, 4vw, 3rem); line-height: 1.12 }
+h1 + p { font-size: 1.16rem; max-width: 42ch; margin: 26px 0 32px }
+.actions { gap: 24px; flex-wrap: wrap; font-weight: 600; font-size: .94rem }
+.button { justify-content: center; padding: 16px 24px; gap: 9px; border-radius: 50px; background: var(--accent); color: #29180c }
+.button:hover { background: #ffdaae; color: #29180c }
+.small, .notice { font-size: .83rem }
+.notice { max-width: 46ch; margin: 24px 0 0 }
+.notice a { color: inherit }
+.art { --light: #8b5cf6; position: relative; height: 600px; isolation: isolate }
+.glow { position: absolute; inset: 0 -7% 8% 0; z-index: -1; background: radial-gradient(ellipse 42% 42% at 42% 58%, var(--light), transparent); opacity: .56 }
+.phone { position: absolute; height: 96%; width: auto; right: 8%; top: 2%; border-radius: 32px; border: 5px solid #322d34; outline: 1px solid #ffffff55; box-shadow: 0 28px 55px #0008; transform: rotate(5deg) }
+.lamp {
+  position: absolute; width: 38%; left: 8%; bottom: 19%; aspect-ratio: 1.05; border-radius: 50% 50% 45% 43%;
+  background: radial-gradient(ellipse at 25% 22%, #fff6ec 0%, #c8bfbf 36%, #635864 68%, #28242d 87%);
+  box-shadow: inset -8px 16px 23px #ffffff33, inset 3px 2px 3px #fffb, 0 24px 20px -14px #000c;
+}
+.lamp::after {
+  content: ""; position: absolute; width: 86%; height: 67%; top: 3%; left: 16%; border-radius: 50%;
+  background: radial-gradient(ellipse, #ffffffaa, #ffffff38 60%, transparent 74%), var(--light);
+  box-shadow: 0 0 42px var(--light), 0 0 0 3px #ffffff60, inset 0 0 10px #fff7;
+  transform: rotate(33deg);
+}
+.demo { position: absolute; text-align: center; left: 1%; bottom: 1%; color: var(--muted); font-size: .8rem }
+.demo div { display: flex; padding: 5px; border-radius: 40px; background: #262226; border: 1px solid var(--rule); margin-bottom: 8px }
+.demo button { display: grid; place-items: center; width: 42px; height: 42px; border: 0; cursor: pointer; background: transparent; border-radius: 50% }
+.demo button::before { content: ""; background: var(--color); width: 25px; height: 25px; border-radius: 50% }
+.demo button[aria-pressed=true]::before { outline: 2px solid white; outline-offset: 3px }
+.gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 3%; margin-top: 40px }
+figure { margin: 0 }
+figure a { display: block }
+figure img { display: block; width: 100%; height: auto; border-radius: 6% / 2.5%; border: 1px solid var(--rule) }
+figcaption { font-size: .9rem }
+strong { font-weight: 600; color: var(--ink) }
+figcaption strong { display: block; font-size: 1.05rem; margin: 14px 0 3px }
+.split { align-items: start; gap: 6%; grid-template-columns: 38% 1fr }
+ol { margin: 0; padding-left: 1.5em }
+li { padding: 0 0 20px 8px }
+li::marker { color: var(--accent); font-weight: 600 }
+details { padding: 18px 0; border-bottom: 1px solid var(--rule) }
+details:first-child { padding-top: 0 }
+summary { cursor: pointer; font-weight: 600 }
+summary::marker { color: var(--accent) }
+footer { max-width: none; flex-wrap: wrap; border-top: 1px solid var(--rule); padding-bottom: 48px }
+footer span { margin-right: auto }
+@media(max-width:1060px) {
+  .art { height: 520px }
+  .hero { min-height: 0; gap: 15px }
+  .lamp { left: 2%; bottom: 26% }
+  .phone { right: 4%; height: 88% }
+  .actions { gap: 16px }
+  .demo { bottom: 0 }
+}
+@media(max-width:800px) {
+  .hero, .split { grid-template-columns: 1fr; gap: 34px }
+  .hero { padding: 46px 0 36px }
+  .copy { text-align: center }
+  .copy p { margin-left: auto; margin-right: auto }
+  .actions { justify-content: center }
+  h1 { font-size: clamp(2.5rem, 11.5vw, 4.6rem) }
+  .art { width: min(100%, 450px); margin: auto; height: min(123vw, 540px) }
+  .phone { height: 83%; right: 6%; border-radius: 24px }
+  .lamp { left: 1%; bottom: 27%; width: 36% }
+  .glow { right: 0 }
+  section { padding: 46px 0 }
+  .gallery { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 26px 5% }
+  header { flex-wrap: wrap; padding: 18px 0; gap: 14px }
+  footer { gap: 12px 20px }
+  footer span { width: 100% }
+}
+@media(max-width:580px) {
+  :root { font-size: 16px }
+  nav { width: 100%; justify-content: space-between; gap: 5px }
+  .brand { margin: auto }
+  .demo { left: 50%; transform: translateX(-50%) }
+  .art { height: calc(92vw + 94px) }
+  .phone { height: calc(100% - 105px); right: 6% }
+  .lamp { bottom: 30% }
+  nav a { display: flex; gap: 3px; align-items: center; min-height: 44px }
+  header { gap: 6px; padding-bottom: 6px }
+  .hero { padding-top: 32px }
+  .notice { margin-top: 15px }
+  h1 + p { font-size: 1.05rem; margin: 20px 0 24px }
+  .actions { flex-direction: column }
+  .button { width: 100%; max-width: 320px }
+  .small { font-size: .8rem }
+}

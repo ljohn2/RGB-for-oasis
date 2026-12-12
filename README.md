@@ -4,13 +4,15 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-3DDC84.svg)](https://github.com/ljohn2/oasis-lights/releases/latest)
 
+Set a custom RGB color on one [Oasis Ambient lamp](https://heyoasis.com), dim the lights that are on, or schedule a favorite color for 8 PM. The unofficial Oasis Lights app for Android includes a home screen widget and works without a computer. For desktop control and automation, use the [Python CLI or local web app (PWA)](#python-cli-and-local-bridge).
+
+**[Explore the app and try the color preview](https://ljohn2.github.io/oasis-lights/#preview)** · [Download the latest Android APK](https://github.com/ljohn2/oasis-lights/releases/latest) · [See all eight screenshots](#android-app-android)
+
 > [!WARNING]
 > **Unofficial software. Use at your own risk.**
 > This is an independent open-source project. The author is not affiliated with, endorsed by, or sponsored by Oasis Lighting, HeyOasis, or Mixtiles.
 >
 > This software controls your bulbs through an unofficial, undocumented path, including direct 5-channel RGB PWM commands. The author is not responsible or liable for any hardware damage, malfunction, hardware degradation, voided warranties, or other issues that may occur from using it. All product names and trademarks belong to their respective owners.
-
-Unofficial controller for [Oasis](https://heyoasis.com) adaptive lights, including Oasis Ambient lamps and Oasis smart bulbs (HeyOasis). It includes a standalone Android app (APK) with a home screen widget, a local Python HTTP bridge with an installable PWA, and a Python CLI. Alongside standard white warmth (`1000K` to `4000K`, including pure red mode) and schedules, it exposes calibrated RGB color control and on-device RGB schedules on the lights' 5-channel LED driver.
 
 ## RGB color control
 
@@ -168,8 +170,16 @@ Your Oasis credentials are sent only to the Oasis ESP RainMaker authentication e
 
 ## FAQ
 
-**Do Oasis lights support RGB color?**
-Yes. Tested Oasis Ambient hardware uses an SM5235E 5-channel LED driver with dedicated red, green, blue, cold white, and warm white channels. This app writes calibrated RGB values directly to the firmware's `Light Set` parameter over ESP RainMaker.
+**Where can I download the Oasis Lights Android APK?**
+
+Open the [latest release](https://github.com/ljohn2/oasis-lights/releases/latest) and choose the file ending in .apk under Assets. You need Android 8.0 or newer and the Oasis account you used to set up your lights. See the [installation guide](https://ljohn2.github.io/oasis-lights/#install).
+
+**Can I change the color of one lamp without turning on the others?**
+
+Tap the lamp under **Individual lights**, open **Color**, choose a preset or enter a hex code, then tap **Apply**. For room control, choose **Already on** to leave switched-off lamps alone when at least one lamp is on.
+
+**Which Oasis lights support RGB color?**
+RGB control has been tested on Oasis Ambient lamps. Other HeyOasis smart bulbs may behave differently depending on their hardware and firmware. The tested hardware uses an SM5235E 5-channel LED driver with dedicated red, green, blue, cold white, and warm white channels. This app writes calibrated RGB values directly to the firmware's `Light Set` parameter over ESP RainMaker.
 
 **Does the Android app require a computer or local server?**
 No. The Android app communicates directly with the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. The Python bridge (`oasisd.py`) and CLI (`oasis_probe.py`) are optional tools for desktop, web/PWA, or scripted control.
