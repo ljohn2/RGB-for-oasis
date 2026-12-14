@@ -39,6 +39,11 @@ for (const button of palette) {
   button.addEventListener('click', () => previewColor(name, hex));
   if (button.getAttribute('aria-pressed') === 'true') previewColor(name, hex);
 }
+for (const item of phone.querySelectorAll('[data-preset], [data-saved]')) {
+  const name = item.dataset.preset || item.dataset.saved;
+  const hex = item.querySelector('circle').getAttribute('fill').toUpperCase();
+  item.addEventListener('click', () => previewColor(name, hex));
+}
 demo.hidden = false;
 
 function openLinkedAnswer() {

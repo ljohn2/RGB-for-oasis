@@ -17,7 +17,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Afterglow Android room dial and violet RGB picker">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="site.css?v=3">
+  <link rel="stylesheet" href="site.css?v=4">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -54,7 +54,7 @@
           <a href="#install">Installation guide ↓</a>
         </div>
         <p class="small">v1.2.2 &nbsp;·&nbsp; Android 8.0+ &nbsp;·&nbsp; Free and open source</p>
-        <p class="notice">Afterglow is independent. Oasis and Mixtiles do not make or endorse it.<br><a href="#compatibility">Compatibility and risks</a> · <a href="#privacy">Sign-in privacy</a></p>
+        <p class="notice">Unofficial app, not affiliated with Oasis or Mixtiles. <span class="notice-links"><a href="#compatibility">Compatibility</a> · <a href="#privacy">Privacy</a></span></p>
       </div>
       <div class="art" id="preview">
         <div class="glow"></div>
@@ -217,7 +217,7 @@
       <ol>
         <li><strong>Download the signed <a href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.2/afterglow-v1.2.2.apk">Android APK</a>.</strong> You’ll need Android 8.0 or newer. To verify the download, use the <a href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.2/afterglow-v1.2.2.apk.sha256">SHA-256 checksum</a> for this build.</li>
         <li><strong>Open the APK in Downloads.</strong> If Android asks, allow this browser or file manager to install unknown apps. You can turn that permission off afterward.</li>
-        <li><strong>Sign in with your Oasis account.</strong> Use email and password, Google SSO, or Apple SSO (Google SSO is verified on Android). Afterglow connects to the Oasis cloud over Wi-Fi or mobile data.</li>
+        <li><strong>Sign in with your existing Oasis account</strong> using email, Google or Apple. Afterglow connects to the Oasis cloud over Wi-Fi or mobile data.</li>
       </ol>
     </section>
     <section id="faq" class="split">
@@ -233,12 +233,17 @@
           <p>Afterglow sends your email and password directly to the Oasis cloud, or opens Oasis OAuth in your browser for Google and Apple SSO. The Android app encrypts saved session tokens with Android Keystore and sends them to Oasis to authorize requests and renew your session.</p>
           <p>When you sign out, the app clears your account details and cached bulb information from your phone. It keeps your saved colors. The Python tools store their own session files on your computer. <a href="https://github.com/ljohn2/RGB-for-oasis#disclaimer-liability-and-privacy">Read the privacy notes</a>.</p>
         </details>
+        <details id="sso">
+          <summary>Can I sign in with Google or Apple?</summary>
+          <p>Yes. Google sign-in has been tested on Android, and Apple sign-in uses the same Oasis browser login flow.</p>
+          <p>If you also have the official Oasis app installed, Android may ask which app should open the redirect link after you sign in. Pick <strong>Afterglow</strong>. If the Oasis app opens automatically, open Android Settings → Apps → Oasis → Open by default and clear its default link setting.</p>
+        </details>
         <details><summary>How do I change the color of just one lamp?</summary>
           <p>Under Individual lights, tap the lamp and open Color. Adjust hue and saturation or enter a hex code. Tap Apply to change that lamp. To keep the swatch on your phone, tap Save color.</p></details>
         <details><summary>Can I change the room color and leave some lamps off?</summary>
           <p>Yes, if at least one lamp is on. Leave Already on selected to change just the lit lamps, or choose Turn on all to include every lamp. If all the lamps are off, applying a room color turns them all on.</p></details>
         <details><summary>Will my RGB schedules run if my phone is offline?</summary>
-          <p>Yes. Each bulb stores up to ten RGB schedules and runs them even if your phone is off. RGB colors change instantly. For a gradual fade, set a warmth schedule for a specific time, sunrise or sunset.</p></details>
+          <p>Yes. Each bulb stores up to ten RGB schedules and runs them even if your phone is off. You can repeat them on selected days or tap Run once for a single event. RGB colors change instantly. For a gradual fade, set a warmth schedule for a specific time, sunrise or sunset.</p></details>
         <details><summary>Can I control Oasis lights from a computer?</summary>
           <p>Yes. Use the <a href="https://github.com/ljohn2/RGB-for-oasis#python-cli-and-local-bridge">Python CLI or local web app</a>. The Android app works on its own without a computer.</p></details>
         <details><summary>Is this the official Oasis app?</summary>
@@ -247,6 +252,6 @@
     </section>
   </main>
   <footer><span>Afterglow · Unofficial</span><a href="https://github.com/ljohn2/RGB-for-oasis/issues">Questions and bugs</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/LICENSE">MIT license</a><a href="https://github.com/ljohn2/RGB-for-oasis#attributions">Credits</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/android/app/src/main/assets/THIRD_PARTY_NOTICES.txt">Third-party notices</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/NOTICE.md">Interoperability</a></footer>
-  <script src="preview.js?v=2"></script>
+  <script src="preview.js?v=3"></script>
 </body>
 </html>

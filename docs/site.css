@@ -40,9 +40,13 @@ h1 + p { font-size: 1.16rem; max-width: 42ch; margin: 26px 0 32px }
 .small, .notice { font-size: .83rem }
 .notice { max-width: 46ch; margin: 24px 0 0 }
 .notice a { color: inherit }
+.notice-links { white-space: nowrap }
 .art { --light: #8b5cf6; position: relative; height: 600px; isolation: isolate }
 .glow { position: absolute; inset: 0 -7% 8% 0; z-index: -1; background: radial-gradient(ellipse 42% 42% at 42% 58%, var(--light), transparent); opacity: .56 }
 .phone { position: absolute; height: 96%; width: auto; right: 8%; top: 2%; border-radius: 32px; border: 5px solid #322d34; outline: 1px solid #ffffff55; box-shadow: 0 28px 55px #0008; transform: rotate(5deg) }
+.phone [data-preset], .phone [data-saved] { cursor: pointer }
+.phone [data-preset]:hover circle { stroke: #ffffffaa; stroke-width: 2 }
+.phone [data-saved]:hover rect { stroke: #ffffff55 }
 .phone [data-preset].selected circle { stroke: white; stroke-width: 3 }
 .phone [data-preset].selected text { fill: var(--accent) }
 .phone [data-saved].selected rect { stroke: var(--accent) }
@@ -57,15 +61,19 @@ h1 + p { font-size: 1.16rem; max-width: 42ch; margin: 26px 0 32px }
   box-shadow: 0 0 42px var(--light), 0 0 0 3px #ffffff60, inset 0 0 10px #fff7;
   transform: rotate(33deg);
 }
-.demo { position: absolute; text-align: center; left: 1%; bottom: 1%; color: var(--muted); font-size: .8rem }
-.demo div { display: flex; padding: 5px; border-radius: 40px; background: #262226; border: 1px solid var(--rule); margin-bottom: 8px }
-.demo button { display: grid; place-items: center; width: 42px; height: 42px; border: 0; cursor: pointer; background: transparent; border-radius: 50% }
-.demo button::before { content: ""; background: var(--color); width: 25px; height: 25px; border-radius: 50% }
+.demo { position: absolute; z-index: 2; text-align: center; left: 1%; bottom: 1%; color: var(--muted); font-size: .8rem }
+.demo div { display: flex; padding: 5px; border-radius: 40px; background: #262226; border: 1px solid var(--rule); box-shadow: 0 12px 28px #000a; margin-bottom: 8px }
+.demo button { display: grid; place-items: center; width: 48px; height: 48px; border: 0; cursor: pointer; background: transparent; border-radius: 50% }
+.demo button::before { content: ""; background: var(--color); width: 26px; height: 26px; border-radius: 50% }
+.demo button:hover::before { transform: scale(1.1) }
 .demo button[aria-pressed=true]::before { outline: 2px solid white; outline-offset: 3px }
 .gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 3%; margin-top: 40px }
 figure { margin: 0 }
-figure a { display: block }
+figure a { display: block; position: relative }
+figure a::after { content: "↗"; position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #141214cc; border: 1px solid #ffffff33; color: var(--ink); font-size: .8rem; opacity: 0; pointer-events: none }
+figure a:hover::after, figure a:focus-visible::after { opacity: 1 }
 figure img { display: block; width: 100%; height: auto; border-radius: 6% / 2.5%; border: 1px solid var(--rule) }
+figure a:hover img { border-color: #ffffff44; transform: translateY(-3px) }
 figcaption { font-size: .9rem }
 strong { font-weight: 600; color: var(--ink) }
 figcaption strong { display: block; font-size: 1.05rem; margin: 14px 0 3px }
@@ -75,8 +83,14 @@ li { padding: 0 0 20px 8px }
 li::marker { color: var(--accent); font-weight: 600 }
 details { padding: 18px 0; border-bottom: 1px solid var(--rule) }
 details:first-child { padding-top: 0 }
-summary { cursor: pointer; font-weight: 600 }
+summary { cursor: pointer; font-weight: 600; padding: 4px 0 }
+summary:hover { color: var(--accent) }
 summary::marker { color: var(--accent) }
+@media (prefers-reduced-motion: no-preference) {
+  a, .button, summary { transition: color .15s, background-color .15s }
+  figure img, figure a::after, .demo button::before { transition: transform .18s, border-color .18s, opacity .18s }
+  .lamp::after, .glow { transition: background-color .25s, box-shadow .25s, opacity .25s }
+}
 footer { max-width: none; flex-wrap: wrap; border-top: 1px solid var(--rule); padding-bottom: 48px }
 footer span { margin-right: auto }
 @media(max-width:1060px) {
@@ -88,16 +102,16 @@ footer span { margin-right: auto }
   .demo { bottom: 0 }
 }
 @media(max-width:800px) {
-  .hero, .split { grid-template-columns: 1fr; gap: 34px }
-  .hero { padding: 46px 0 36px }
+  .hero, .split { grid-template-columns: 1fr; gap: 28px }
+  .hero { padding: 20px 0 36px }
+  .art { order: -1; width: min(100%, 440px); margin: auto; height: min(106vw, 460px) }
   .copy { text-align: center }
   h1 em { margin-inline: auto }
   .copy p { margin-left: auto; margin-right: auto }
   .actions { justify-content: center }
   h1 { font-size: clamp(2.5rem, 11.5vw, 4.6rem) }
-  .art { width: min(100%, 450px); margin: auto; height: min(123vw, 540px) }
-  .phone { height: 83%; right: 6%; border-radius: 24px }
-  .lamp { left: 1%; bottom: 27%; width: 36% }
+  .phone { height: 78%; right: 6%; border-radius: 24px }
+  .lamp { left: 2%; bottom: 26%; width: 35% }
   .glow { right: 0 }
   section { padding: 46px 0 }
   .gallery { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 26px 5% }
@@ -110,12 +124,12 @@ footer span { margin-right: auto }
   nav { width: 100%; justify-content: space-between; gap: 5px }
   .brand { margin: auto }
   .demo { left: 50%; transform: translateX(-50%) }
-  .art { height: calc(92vw + 94px) }
-  .phone { height: calc(100% - 105px); right: 6% }
+  .art { height: calc(84vw + 94px) }
+  .phone { height: calc(100% - 108px); right: 6% }
   .lamp { bottom: 30% }
   nav a { display: flex; gap: 3px; align-items: center; min-height: 44px }
   header { gap: 6px; padding-bottom: 6px }
-  .hero { padding-top: 32px }
+  .hero { padding-top: 16px }
   .notice { margin-top: 15px }
   h1 + p { font-size: 1.05rem; margin: 20px 0 24px }
   .actions { flex-direction: column }
