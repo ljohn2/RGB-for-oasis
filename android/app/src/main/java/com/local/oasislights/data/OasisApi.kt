@@ -41,6 +41,47 @@ class OasisApi(private val store: TokenStore) {
             idToken = id,
             refreshToken = refresh,
             obtainedAtMs = System.currentTimeMillis(),
+            authMode = "password",
+        )
+        store.save(tokens, session)
+        tokens
+    }
+
+    suspend fun exchangeOAuthCode(
+        code: String,
+        codeVerifier: String,
+        session: Long = store.sessionGeneration(),
+    ): SavedTokens = withContext(Dispatchers.IO) {
+        val form = OasisOAuth.encodeForm(
+            mapOf(
+                "grant_type" to "authorization_code",
+                "client_id" to OasisOAuth.CLIENT_ID,
+                "code" to code,
+                "redirect_uri" to OasisOAuth.REDIRECT_URI,
+                "code_verifier" to codeVerifier,
+            )
+        )
+        val resp = requestJson(
+            method = "POST",
+            urlStr = "${OasisOAuth.HOST}/oauth2/token",
+            body = form,
+            contentType = "application/x-www-form-urlencoded",
+        )
+        val obj = JSONObject(resp)
+        val access = obj.optString("access_token", obj.optString("accesstoken", ""))
+        val id = obj.optString("id_token", obj.optString("idtoken", ""))
+        val refresh = obj.optString("refresh_token", obj.optString("refreshtoken", ""))
+        if (access.isEmpty()) {
+            throw OasisApiException(401, obj.optString("error_description", obj.optString("error", "Sign-in failed")))
+        }
+        val username = OasisOAuth.extractEmailFromIdToken(id).ifBlank { "Oasis account" }
+        val tokens = SavedTokens(
+            username = username,
+            accessToken = access,
+            idToken = id,
+            refreshToken = refresh,
+            obtainedAtMs = System.currentTimeMillis(),
+            authMode = "oauth",
         )
         store.save(tokens, session)
         tokens
@@ -51,13 +92,29 @@ class OasisApi(private val store: TokenStore) {
         if (latest != current) {
             return latest
         }
-        val body = JSONObject()
-            .put("user_name", current.username)
-            .put("refreshtoken", current.refreshToken)
         val resp = try {
-            requestJson("POST", "${OasisConstants.API_BASE}/login2", body = body.toString())
+            if (current.authMode == "oauth") {
+                val form = OasisOAuth.encodeForm(
+                    mapOf(
+                        "grant_type" to "refresh_token",
+                        "client_id" to OasisOAuth.CLIENT_ID,
+                        "refresh_token" to current.refreshToken,
+                    )
+                )
+                requestJson(
+                    method = "POST",
+                    urlStr = "${OasisOAuth.HOST}/oauth2/token",
+                    body = form,
+                    contentType = "application/x-www-form-urlencoded",
+                )
+            } else {
+                val body = JSONObject()
+                    .put("user_name", current.username)
+                    .put("refreshtoken", current.refreshToken)
+                requestJson("POST", "${OasisConstants.API_BASE}/login2", body = body.toString())
+            }
         } catch (e: OasisApiException) {
-            if (e.code == 401 || e.code == 403) throw OasisApiException(401, "Session expired")
+            if (e.code == 400 || e.code == 401 || e.code == 403) throw OasisApiException(401, "Session expired")
             throw e
         }
         val obj = JSONObject(resp)
@@ -253,6 +310,7 @@ class OasisApi(private val store: TokenStore) {
         urlStr: String,
         auth: String? = null,
         body: String? = null,
+        contentType: String = "application/json; charset=utf-8",
     ): String {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = method
@@ -262,7 +320,7 @@ class OasisApi(private val store: TokenStore) {
             if (auth != null) setRequestProperty("Authorization", auth)
             if (body != null) {
                 doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Content-Type", contentType)
             }
         }
         return try {
@@ -274,7 +332,11 @@ class OasisApi(private val store: TokenStore) {
             val text = stream?.use { BufferedReader(InputStreamReader(it)).readText() } ?: ""
             if (code !in 200..299) {
                 val msg = try {
-                    JSONObject(text).optString("description", text)
+                    val o = JSONObject(text)
+                    o.optString("description", "")
+                        .ifBlank { o.optString("error_description", "") }
+                        .ifBlank { o.optString("error", "") }
+                        .ifBlank { text }
                 } catch (_: Exception) {
                     text.ifBlank { "HTTP $code" }
                 }

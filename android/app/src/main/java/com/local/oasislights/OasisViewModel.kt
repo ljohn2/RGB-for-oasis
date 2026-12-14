@@ -11,6 +11,8 @@ import com.local.oasislights.data.OasisAutomation
 import com.local.oasislights.data.OasisColorSchedule
 import com.local.oasislights.data.OasisConstants
 import com.local.oasislights.data.OasisLight
+import com.local.oasislights.data.OasisOAuth
+import com.local.oasislights.data.OAuthCallbackResult
 import com.local.oasislights.data.TokenStore
 import com.local.oasislights.widget.OasisWidgetProvider
 import kotlinx.coroutines.CancellationException
@@ -74,6 +76,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingColorSchedulesUntilMs: Long = 0L
     private val debounceJobs = mutableMapOf<String, Job>()
     private var screenStarted = false
+    private var authInProgress = false
     private var pollJob: Job? = null
     private var refreshJob: Job? = null
 
@@ -85,7 +88,13 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _state.value = OasisUiState(savedColors = colors, error = "Please sign in again to restore your session.")
+                if (!authInProgress && _state.value.restoring) {
+                    _state.value = OasisUiState(savedColors = colors, error = "Please sign in again to restore your session.")
+                }
+                return@launch
+            }
+            if (authInProgress || !_state.value.restoring) {
+                _state.update { it.copy(savedColors = colors) }
                 return@launch
             }
             _state.value = OasisUiState(
@@ -127,16 +136,76 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
 
     fun login(email: String, password: String) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null) }
+            authInProgress = true
+            _state.update { it.copy(loading = true, restoring = false, error = null) }
             try {
                 val tokens = api.login(email, password)
-                _state.update { it.copy(signedIn = true, username = tokens.username, loading = true) }
+                authInProgress = false
+                _state.update { it.copy(signedIn = true, restoring = false, username = tokens.username, loading = true) }
                 OasisWidgetProvider.updateAll(getApplication(), "Ready")
                 if (screenStarted) startPolling()
             } catch (e: CancellationException) {
+                authInProgress = false
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.message ?: "Sign-in failed") }
+                authInProgress = false
+                _state.update { it.copy(loading = false, restoring = false, error = e.message ?: "Sign-in failed") }
+            }
+        }
+    }
+
+    fun startOAuth(identityProvider: String, onReady: (String) -> Unit) {
+        viewModelScope.launch {
+            _state.update { it.copy(error = null) }
+            try {
+                val pkce = OasisOAuth.generatePkce()
+                withContext(Dispatchers.IO) { store.savePendingPkce(pkce) }
+                val url = OasisOAuth.buildAuthorizeUrl(
+                    state = pkce.state,
+                    codeChallenge = OasisOAuth.pkceChallenge(pkce.verifier),
+                    identityProvider = identityProvider,
+                )
+                onReady(url)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(error = e.message ?: "Could not start sign-in") }
+            }
+        }
+    }
+
+    fun handleOAuthCallback(uriString: String) {
+        viewModelScope.launch {
+            val consumed = try {
+                withContext(Dispatchers.IO) { store.consumeOAuthCallback(uriString) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: return@launch
+            val (parsed, verifier) = consumed
+            when (parsed) {
+                is OAuthCallbackResult.Ignored -> return@launch
+                is OAuthCallbackResult.Error -> {
+                    _state.update { it.copy(loading = false, restoring = false, error = parsed.message) }
+                }
+                is OAuthCallbackResult.Code -> {
+                    authInProgress = true
+                    _state.update { it.copy(loading = true, restoring = false, error = null) }
+                    try {
+                        val tokens = api.exchangeOAuthCode(parsed.code, verifier)
+                        authInProgress = false
+                        _state.update { it.copy(signedIn = true, restoring = false, username = tokens.username, loading = true) }
+                        OasisWidgetProvider.updateAll(getApplication(), "Ready")
+                        if (screenStarted) startPolling()
+                    } catch (e: CancellationException) {
+                        authInProgress = false
+                        throw e
+                    } catch (e: Exception) {
+                        authInProgress = false
+                        _state.update { it.copy(loading = false, restoring = false, error = e.message ?: "Sign-in failed") }
+                    }
+                }
             }
         }
     }

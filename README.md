@@ -40,7 +40,7 @@ See [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md) for wire payloads, firmware qui
 
 ### Android app (`android/`)
 
-The Android app uses Kotlin and Jetpack Compose (Material 3). It connects directly to the Oasis ESP RainMaker cloud over Wi-Fi or mobile data.
+The Android app uses Kotlin and Jetpack Compose (Material 3). It connects directly to the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. Sign in with email and password, Google SSO, or Apple SSO (Google SSO is verified on-device; Apple SSO uses the same Oasis OAuth flow).
 
 <table>
   <tr>
@@ -192,7 +192,7 @@ Afterglow is an independent project. It is not affiliated with, sponsored by or 
 
 Use Afterglow only with accounts and lights you own or have permission to control. Its unofficial interfaces may change or stop working. To the extent permitted by law, the developer disclaims liability for hardware damage, account restrictions or loss of service. Review the [Oasis terms of service](https://heyoasis.com/en/terms). Afterglow’s MIT license covers the project’s own software. It does not grant rights to third-party brands, firmware, hardware designs or services.
 
-When you sign in on Android, Afterglow sends your email and password directly to the Oasis cloud. It saves your email, session tokens and cached bulb details in private app storage on your phone. Starting with v1.2.1, Afterglow encrypts the tokens using Android Keystore. Afterglow sends an access token to Oasis with each device request and a refresh token when it needs to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
+When you sign in on Android, Afterglow sends your email and password directly to the Oasis cloud, or opens the Oasis OAuth login page in your browser for Google and Apple SSO. It saves your email, session tokens and cached bulb details in private app storage on your phone. Starting with v1.2.1, Afterglow encrypts the tokens using Android Keystore (and in v1.2.2, temporary OAuth PKCE state is encrypted and expires after 10 minutes). Afterglow sends an access token to Oasis with each device request and a refresh token when it needs to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
 
 On a computer, you can sign in through the Python CLI with a password or use OAuth in your browser. The CLI and bridge share a local `tokens.json` file and send tokens to the Oasis services to authorize requests and renew sessions. The CLI can also write sign-in state and device details to `pkce.json`, `nodes_raw.json` and `nodes.json`. Keep those files private. Signing out on Android does not clear them.
 

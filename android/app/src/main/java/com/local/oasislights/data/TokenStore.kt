@@ -19,6 +19,7 @@ data class SavedTokens(
     val idToken: String,
     val refreshToken: String,
     val obtainedAtMs: Long,
+    val authMode: String = "password",
 )
 
 data class CachedNodeRef(
@@ -61,6 +62,7 @@ class TokenStore(context: Context) {
                 prefs.getString("username", "").orEmpty(),
                 decryptSecret(access), decryptSecret(id), decryptSecret(refresh),
                 prefs.getLong("obtained_at", 0L),
+                prefs.getString("auth_mode", "password") ?: "password",
             )
             if (listOf(access, refresh, id).any { it.isNotEmpty() && !it.startsWith(ENC_PREFIX) }) {
                 persist(tokens, newLogin = false)
@@ -147,6 +149,10 @@ class TokenStore(context: Context) {
             .putString("refresh_token", encrypted.refreshToken)
             .putString("id_token", encrypted.idToken)
             .putLong("obtained_at", encrypted.obtainedAtMs)
+            .putString("auth_mode", encrypted.authMode)
+            .remove("pkce_verifier")
+            .remove("pkce_state")
+            .remove("pkce_created_at")
             .commit()
         if (!committed) {
             clear()
@@ -157,6 +163,60 @@ class TokenStore(context: Context) {
     fun clear() = synchronized(prefs) {
         generation++
         prefs.edit { clear() }
+    }
+
+    private fun clearPendingPkceLocked() {
+        prefs.edit {
+            remove("pkce_verifier")
+            remove("pkce_state")
+            remove("pkce_created_at")
+        }
+    }
+
+    fun savePendingPkce(pkce: PendingPkce) = synchronized(prefs) {
+        val encVerifier = try {
+            encryptSecret(pkce.verifier)
+        } catch (e: Exception) {
+            throw IllegalStateException("This device couldn't securely start sign-in.", e)
+        }
+        val encState = try {
+            encryptSecret(pkce.state)
+        } catch (e: Exception) {
+            throw IllegalStateException("This device couldn't securely start sign-in.", e)
+        }
+        val committed = prefs.edit()
+            .putString("pkce_verifier", encVerifier)
+            .putString("pkce_state", encState)
+            .putLong("pkce_created_at", pkce.createdAtMs)
+            .commit()
+        if (!committed) {
+            clearPendingPkceLocked()
+            error("Could not start sign-in.")
+        }
+    }
+
+    fun consumeOAuthCallback(uri: String, nowMs: Long = System.currentTimeMillis()): Pair<OAuthCallbackResult, String>? = synchronized(prefs) {
+        val rawVerifier = prefs.getString("pkce_verifier", null)
+        val rawState = prefs.getString("pkce_state", null)
+        val createdAt = prefs.getLong("pkce_created_at", 0L)
+        if (rawVerifier.isNullOrBlank() || rawState.isNullOrBlank()) return null
+        if (!rawVerifier.startsWith(ENC_PREFIX) || !rawState.startsWith(ENC_PREFIX)) {
+            clearPendingPkceLocked()
+            return null
+        }
+        val pending = try {
+            PendingPkce(
+                verifier = decryptSecret(rawVerifier),
+                state = decryptSecret(rawState),
+                createdAtMs = createdAt,
+            )
+        } catch (_: Exception) {
+            clearPendingPkceLocked()
+            return null
+        }
+        OasisOAuth.consumeCallback(uri, pending, nowMs = nowMs) {
+            clearPendingPkceLocked()
+        }
     }
 
     fun saveNodes(lights: List<OasisLight>, session: Long) = synchronized(prefs) {

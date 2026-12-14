@@ -2,6 +2,9 @@ package com.local.oasislights
 
 import com.local.oasislights.data.OasisConstants
 import com.local.oasislights.data.OasisLight
+import com.local.oasislights.data.OasisOAuth
+import com.local.oasislights.data.PendingPkce
+import com.local.oasislights.data.OAuthCallbackResult
 import com.local.oasislights.data.RgbReading
 import com.local.oasislights.data.SessionChangedException
 import com.local.oasislights.data.occursOnOffset
@@ -116,5 +119,116 @@ class OasisLogicTest {
         assertEquals(listOf(1), offsets(0, 599))
         assertEquals(listOf(1), offsets(1, 601))
         assertEquals(listOf(7), offsets(64, 599))
+    }
+
+    @Test
+    fun pkceChallengeMatchesRfc7636Vector() {
+        assertEquals(
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            OasisOAuth.pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+        )
+    }
+
+    @Test
+    fun oauthAuthorizeUrlIncludesAdminScopeAndProvider() {
+        val url = OasisOAuth.buildAuthorizeUrl("state123", "chal456", OasisOAuth.PROVIDER_APPLE)
+        assertTrue(url.startsWith("${OasisOAuth.HOST}/oauth2/authorize?"))
+        assertTrue(url.contains("client_id=${OasisOAuth.CLIENT_ID}"))
+        assertTrue(url.contains("aws.cognito.signin.user.admin"))
+        assertTrue(url.contains("identity_provider=SignInWithApple"))
+        assertTrue(url.contains("code_challenge=chal456"))
+        assertTrue(url.contains("code_challenge_method=S256"))
+    }
+
+    @Test
+    fun oauthCallbackParsesCodeErrorsAndIgnoresOtherUris() {
+        assertEquals(
+            OAuthCallbackResult.Code("abc-123"),
+            OasisOAuth.parseCallbackUri(
+                "rainmaker://com.mixtiles.oasis/success?code=abc-123&state=st1",
+                expectedState = "st1",
+            ),
+        )
+        assertEquals(
+            OAuthCallbackResult.Error("Sign-in cancelled."),
+            OasisOAuth.parseCallbackUri(
+                "rainmaker://com.mixtiles.oasis/success?state=st1&error=access_denied&error_description=untrusted",
+                expectedState = "st1",
+            ),
+        )
+        assertEquals(
+            OAuthCallbackResult.Ignored,
+            OasisOAuth.parseCallbackUri("https://example.com/success?code=abc&state=st1", "st1"),
+        )
+    }
+
+    @Test
+    fun callbackRequiresExactStateForSuccessAndFailure() {
+        for (response in listOf("code=abc", "error=access_denied")) {
+            for (suffix in listOf("", "&state=", "&state=wrong", "&state=st+1", "&state=st%201")) {
+                assertEquals(OAuthCallbackResult.Ignored,
+                    OasisOAuth.parseCallbackUri("${OasisOAuth.REDIRECT_URI}?$response$suffix", "st1"))
+            }
+        }
+    }
+
+    @Test
+    fun ambiguousAndMalformedCallbacksDoNotConsumeNewerSignIn() {
+        var pending: PendingPkce? = PendingPkce("verifier", "new")
+        fun receive(query: String) = OasisOAuth.consumeCallback(
+            "${OasisOAuth.REDIRECT_URI}?$query", pending
+        ) { pending = null }
+        for (query in listOf(
+            "state=old&code=a", "state=old&error=access_denied", "state=old&state=new&code=b",
+            "state=new&%73tate=new&code=b", "state=new&code=a&code=b",
+            "state=new&error=denied&code=b", "state=new&code=", "state=new&code=%",
+            "state=new&code=b#fragment", "state=new",
+        )) {
+            assertEquals(null, receive(query))
+            assertTrue(pending != null)
+        }
+        assertEquals(OAuthCallbackResult.Code("b") to "verifier", receive("state=new&code=b"))
+        assertEquals(null, receive("state=new&code=b"))
+    }
+
+    @Test
+    fun matchingCancellationConsumesPendingSignInOnce() {
+        var cleared = 0
+        val result = OasisOAuth.consumeCallback(
+            "${OasisOAuth.REDIRECT_URI}?error=access_denied&state=valid",
+            PendingPkce("verifier", "valid", createdAtMs = 1_000L),
+            nowMs = 2_000L,
+        ) { cleared++ }
+        assertEquals(1, cleared)
+        assertTrue(result?.first is OAuthCallbackResult.Error)
+    }
+
+    @Test
+    fun expiredPendingPkceIsClearedAndRejected() {
+        var cleared = 0
+        val expired = OasisOAuth.consumeCallback(
+            "${OasisOAuth.REDIRECT_URI}?code=abc&state=valid",
+            PendingPkce("verifier", "valid", createdAtMs = 1_000L),
+            nowMs = 1_000L + OasisOAuth.PKCE_TTL_MS + 1L,
+        ) { cleared++ }
+        assertEquals(null, expired)
+        assertEquals(1, cleared)
+
+        var missingTsCleared = 0
+        val missingTs = OasisOAuth.consumeCallback(
+            "${OasisOAuth.REDIRECT_URI}?code=abc&state=valid",
+            PendingPkce("verifier", "valid", createdAtMs = 0L),
+            nowMs = 5_000L,
+        ) { missingTsCleared++ }
+        assertEquals(null, missingTs)
+        assertEquals(1, missingTsCleared)
+    }
+
+    @Test
+    fun extractEmailFromIdTokenHandlesValidAndMalformedTokens() {
+        val payload = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"sub":"123","email":"user@example.com"}""".toByteArray(Charsets.UTF_8))
+        assertEquals("user@example.com", OasisOAuth.extractEmailFromIdToken("hdr.$payload.sig"))
+        assertEquals("", OasisOAuth.extractEmailFromIdToken("not-a-jwt"))
     }
 }

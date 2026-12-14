@@ -166,7 +166,7 @@ fun OasisRoot(vm: OasisViewModel) {
                 androidx.compose.material3.CircularProgressIndicator(color = WarmGold)
             }
         } else if (!ui.signedIn) {
-            LoginScreen(ui = ui, onLogin = vm::login)
+            LoginScreen(ui = ui, onLogin = vm::login, onOAuth = vm::startOAuth)
         } else {
             DashboardScreen(vm = vm, ui = ui)
         }
@@ -214,11 +214,26 @@ private fun AfterglowInfo(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun LoginScreen(ui: OasisUiState, onLogin: (String, String) -> Unit) {
+private fun LoginScreen(
+    ui: OasisUiState,
+    onLogin: (String, String) -> Unit,
+    onOAuth: (String, (String) -> Unit) -> Unit,
+) {
+    val context = LocalContext.current
     var showInfo by remember { mutableStateOf(false) }
     if (showInfo) AfterglowInfo { showInfo = false }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+
+    fun launchOAuth(provider: String) {
+        onOAuth(provider) { url ->
+            try {
+                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            } catch (_: android.content.ActivityNotFoundException) {
+                android.widget.Toast.makeText(context, "No browser found for sign-in", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -325,6 +340,44 @@ private fun LoginScreen(ui: OasisUiState, onLogin: (String, String) -> Unit) {
                 } else {
                     Text("Sign in", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.weight(1f).height(1.dp).background(Hairline))
+                Text("or", color = TextSub, fontSize = 13.sp)
+                Box(Modifier.weight(1f).height(1.dp).background(Hairline))
+            }
+            Spacer(Modifier.height(18.dp))
+
+            Button(
+                onClick = { launchOAuth(com.local.oasislights.data.OasisOAuth.PROVIDER_GOOGLE) },
+                enabled = !ui.loading,
+                colors = ButtonDefaults.buttonColors(containerColor = CardSurface, contentColor = TextMain),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .border(1.dp, Hairline, RoundedCornerShape(14.dp)),
+            ) {
+                Text("Continue with Google", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+            }
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = { launchOAuth(com.local.oasislights.data.OasisOAuth.PROVIDER_APPLE) },
+                enabled = !ui.loading,
+                colors = ButtonDefaults.buttonColors(containerColor = CardSurface, contentColor = TextMain),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .border(1.dp, Hairline, RoundedCornerShape(14.dp)),
+            ) {
+                Text("Continue with Apple", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
         }
     }
