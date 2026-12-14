@@ -131,7 +131,7 @@ To build the Android app from source, see [docs/BUILDING_ANDROID.md](docs/BUILDI
 
 Use Python 3.10 or newer (`python`, `py` on Windows, or `python3` on macOS and Linux). Both tools use the standard library, so you can skip `pip install`. Clone the repo (`git clone https://github.com/ljohn2/RGB-for-oasis.git`) or [download the source ZIP](https://github.com/ljohn2/RGB-for-oasis/archive/refs/heads/main.zip), keeping the `web/` folder alongside `oasis_probe.py` and `oasisd.py`.
 
-You can also follow the [interactive computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html).
+You can also follow the [interactive computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html). Using Claude Code, Codex or Antigravity? Point your assistant at [AGENTS.md](AGENTS.md) and it can walk through setup with you.
 
 **Quick start for the web app.** From the project folder, run `python oasisd.py`. The browser opens on this computer. Sign in with email, Google or Apple, or go straight to the dashboard if you already signed in through the CLI. Use `--no-browser` for a background server. Signing out removes the local session shared with the CLI.
 
@@ -210,6 +210,7 @@ On Windows, expand **Automatic sign-in return on Windows** before choosing Googl
 - [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md) covers five-channel `Light Set` commands, SM5235E calibration and RainMaker RGB schedules.
 - [docs/API_AND_ARCHITECTURE.md](docs/API_AND_ARCHITECTURE.md) explains the RainMaker cloud endpoints, token refresh, warmth `Automations`, how the app reconciles changes with the cloud and the local bridge HTTP API.
 - Follow [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md) to build debug and signed release APKs with Gradle.
+- [AGENTS.md](AGENTS.md) is a setup, troubleshooting and development guide for AI assistants like Claude Code, Codex and Antigravity (Claude Code also picks it up through [CLAUDE.md](CLAUDE.md)).
 
 ## Repository layout
 
@@ -229,6 +230,7 @@ On Windows, expand **Automatic sign-in return on Windows** before choosing Googl
 ├── oasis_windows.py          # Optional Windows link handling
 ├── oasisd.py                 # Local stdlib Python HTTP bridge + PWA host
 ├── oasis_probe.py            # Stdlib Python CLI for auth, probing, and control
+├── AGENTS.md                 # Setup, troubleshooting, and development guide for AI agents
 ├── LICENSE                   # MIT License
 └── README.md
 ```
