@@ -4,7 +4,7 @@ const commands = document.querySelectorAll('pre code');
 
 launcher.hidden = false;
 select.addEventListener('change', () => {
-  for (const code of commands) {
+  for (const code of document.querySelectorAll("pre code, code[data-command]")) {
     code.textContent = code.textContent.replace(/^(python3?|py) /, select.value + ' ');
   }
 });

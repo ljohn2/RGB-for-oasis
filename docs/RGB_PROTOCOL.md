@@ -87,9 +87,9 @@ Each bulb supports up to 10 schedules with `operation` values `"add"`, `"edit"`,
               "Light": {
                 "Power": true,
                 "Light Set": {
-                  "red": 0.0112,
-                  "green": 0.0725,
-                  "blue": 0.4919,
+                  "red": 0.0100,
+                  "green": 0.0628,
+                  "blue": 0.4970,
                   "cold": 0.0,
                   "warm": 0.0
                 }

@@ -24,7 +24,7 @@ import urllib.request
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
+from typing import Any, NamedTuple
 
 import oasis_auth
 import oasis_windows
@@ -155,6 +155,13 @@ def session_operation(method):
     return wrapped
 
 
+class ColorState(NamedTuple):
+    hex: str
+    brightness: int
+    cloud_brightness: int
+    kelvin: int
+
+
 class OasisBridge:
     """Thread-safe RainMaker client with background polling and optimistic state."""
 
@@ -165,7 +172,7 @@ class OasisBridge:
         self._tokens: dict[str, Any] = self._load_tokens()
         self._lights: list[dict[str, Any]] = []
         self._pending: dict[str, dict[str, Any]] = {}  # node_id -> {values, expires_at}
-        self._color_state: dict[str, str] = {}  # node_id -> "#rrggbb" while in RGB mode
+        self._color_state: dict[str, ColorState] = {}
         self._updated_at: float = 0.0
         self._last_rtt_ms: int | None = None
         self._last_error: str | None = None
@@ -332,19 +339,24 @@ class OasisBridge:
             for light in lights:
                 nid = light["id"]
                 pend = self._pending.get(nid)
-                if not pend:
-                    continue
-                if now >= pend["expires_at"] or all(
-                    light.get(k) == v for k, v in pend["values"].items()
-                ):
+                if pend:
+                    if now < pend["expires_at"] and any(
+                        light.get(k) != v for k, v in pend["values"].items()
+                    ):
+                        continue
                     self._pending.pop(nid, None)
+                # Light Set may leave the cloud's white brightness unchanged.
+                color = self._color_state.get(nid)
+                if color and (not light["power"] or light["kelvin"] != color.kelvin
+                              or light["brightness"] not in (color.cloud_brightness, color.brightness)):
+                    self._color_state.pop(nid)
             return self._merged_lights_locked()
 
     def _merged_lights_locked(self) -> list[dict[str, Any]]:
         now = time.time()
         out = []
         for idx, light in enumerate(self._lights):
-            color_hex = self._color_state.get(light["id"])
+            color = self._color_state.get(light["id"])
             item = {
                 "index": idx,
                 "id": light["id"],
@@ -353,10 +365,10 @@ class OasisBridge:
                 "fw_version": light["fw_version"],
                 "online": light["online"],
                 "power": light["power"],
-                "brightness": light["brightness"],
+                "brightness": color.brightness if color else light["brightness"],
                 "kelvin": light["kelvin"],
-                "mode": "color" if color_hex else "white",
-                "color": color_hex,
+                "mode": "color" if color else "white",
+                "color": color.hex if color else None,
                 "syncing": False,
             }
             pend = self._pending.get(light["id"])
@@ -404,12 +416,23 @@ class OasisBridge:
             raise ValueError("Specify at least one of: power, brightness, kelvin, color")
         return cmd
 
+    def _for_light(self, light: dict[str, Any], cmd: dict[str, Any]) -> dict[str, Any]:
+        if not cmd.get("color") or "brightness" in cmd:
+            return cmd
+        color = self._color_state.get(light["id"])
+        level = color.brightness if color else light["brightness"]
+        pending = self._pending.get(light["id"])
+        if pending and time.time() < pending["expires_at"]:
+            level = pending["values"].get("brightness", level)
+        return {**cmd, "brightness": level}
+
     def _build_put_entry(self, light: dict[str, Any], cmd: dict[str, Any]) -> dict[str, Any]:
         keys = light["keys"]
         dev_payload: dict[str, Any] = {}
 
         # Determine if this command should drive 5-channel RGB Light Set
-        active_hex = cmd.get("color") if "color" in cmd else self._color_state.get(light["id"])
+        color = self._color_state.get(light["id"])
+        active_hex = cmd.get("color", color.hex if color else None)
         is_color_write = (
             cmd.get("mode") == "color"
             or (active_hex is not None and "brightness" in cmd and "kelvin" not in cmd and cmd.get("power") is not False)
@@ -417,7 +440,7 @@ class OasisBridge:
 
         if is_color_write and active_hex:
             _, rgb = _parse_hex_color(active_hex)
-            b_pct = cmd.get("brightness", light["brightness"])
+            b_pct = cmd["brightness"]
             r_pwm, g_pwm, b_pwm = _rgb_to_pwm(rgb, b_pct)
             if not light["power"]:
                 dev_payload[keys["power"]] = True
@@ -438,15 +461,23 @@ class OasisBridge:
             dev_payload[keys["kelvin"]] = cmd["kelvin"]
         return {"node_id": light["id"], "payload": {light["device"]: dev_payload}}
 
-    def _record_pending_locked(self, light_id: str, cmd: dict[str, Any], now: float) -> None:
-        if cmd.get("mode") == "color" and cmd.get("color"):
-            self._color_state[light_id] = cmd["color"]
-        elif cmd.get("mode") == "white" or cmd.get("power") is False:
+    def _record_pending_locked(self, light: dict[str, Any], cmd: dict[str, Any], now: float) -> None:
+        light_id = light["id"]
+        color = self._color_state.get(light_id)
+        if cmd.get("mode") == "white" or cmd.get("power") is False:
             self._color_state.pop(light_id, None)
+        elif cmd.get("color") or (color and "brightness" in cmd):
+            self._color_state[light_id] = ColorState(
+                cmd.get("color") or color.hex, cmd["brightness"], light["brightness"], light["kelvin"]
+            )
 
         public_cmd = {k: v for k, v in cmd.items() if not k.startswith("_")}
-        existing = self._pending.get(light_id, {}).get("values", {})
+        pending = self._pending.get(light_id)
+        existing = pending["values"] if pending and now < pending["expires_at"] else {}
         merged = dict(existing)
+        if cmd.get("power") is False:
+            merged.pop("color", None)
+            merged.pop("mode", None)
         merged.update(public_cmd)
         self._pending[light_id] = {
             "values": merged,
@@ -470,6 +501,7 @@ class OasisBridge:
                         break
             if light is None:
                 raise KeyError(f"Light not found: {target}")
+            cmd = self._for_light(light, cmd)
             put_body = [self._build_put_entry(light, cmd)]
 
         t0 = time.time()
@@ -477,7 +509,7 @@ class OasisBridge:
         ack_ms = int((time.time() - t0) * 1000)
 
         with self._lock:
-            self._record_pending_locked(light["id"], cmd, time.time())
+            self._record_pending_locked(light, cmd, time.time())
             snap = self.snapshot()
         return {"ok": True, "ack_ms": ack_ms, "response": resp, "state": snap}
 
@@ -485,10 +517,10 @@ class OasisBridge:
     def set_all(self, body: dict[str, Any]) -> dict[str, Any]:
         cmd = self._normalize_cmd(body)
         with self._lock:
-            targets = list(self._lights)
+            targets = [(light, self._for_light(light, cmd)) for light in self._lights]
             if not targets:
                 raise RuntimeError("No lights discovered yet")
-            put_body = [self._build_put_entry(light, cmd) for light in targets]
+            put_body = [self._build_put_entry(light, cmd) for light, cmd in targets]
 
         t0 = time.time()
         resp = self._api("PUT", "/user/nodes/params", put_body)
@@ -496,8 +528,8 @@ class OasisBridge:
 
         now = time.time()
         with self._lock:
-            for light in targets:
-                self._record_pending_locked(light["id"], cmd, now)
+            for light, cmd in targets:
+                self._record_pending_locked(light, cmd, now)
             snap = self.snapshot()
         return {"ok": True, "ack_ms": ack_ms, "response": resp, "state": snap}
 

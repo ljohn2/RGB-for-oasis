@@ -15,7 +15,6 @@ Oasis Ambient lights connect to an AWS API Gateway ESP RainMaker deployment:
 
 Direct email and password sign-in:
 ```json
-POST /v1/login2
 {
   "user_name": "user@example.com",
   "password": "********"
@@ -25,7 +24,6 @@ Returns `accesstoken`, `idtoken` and `refreshtoken`.
 
 Refreshing an expired password session:
 ```json
-POST /v1/login2
 {
   "user_name": "user@example.com",
   "refreshtoken": "<refresh_token>"
@@ -34,7 +32,7 @@ POST /v1/login2
 
 Android sends the access token in the `Authorization` header for device requests. Password sessions refresh through `/v1/login2`, while Google and Apple OAuth sessions refresh through Cognito `/oauth2/token`. The app refreshes tokens older than 50 minutes and retries once after a `401` or `403` response.
 
-Starting with v1.2.1, Android encrypts session tokens with AES-GCM using a key held by Android Keystore and migrates older plaintext tokens on read. If it cannot protect or read a saved session, it asks you to sign in again. Saved colors are stored separately.
+Android encrypts session tokens with AES-GCM using a key held by Android Keystore and migrates older plaintext tokens on read. If it cannot protect or read a saved session, it asks you to sign in again. Saved colors are stored separately.
 
 Concurrent requests share a token refresh. Signing out or signing in starts a new session, so a request from a previous session cannot retry with credentials from the new one. If the refresh endpoint rejects the session (`invalid_grant` or HTTP 401/403) or a retry returns HTTP 401, the app returns to sign-in.
 
@@ -90,7 +88,7 @@ To keep sliders and toggles from snapping back to stale values during polling:
 
 - Both `OasisViewModel` (Android) and `OasisBridge` (`oasisd.py`) keep a per-bulb optimistic cache with a 35-second TTL.
 - Pending changes clear when the cloud reports the expected values or after 35 seconds. Android clears the RGB adjustment on acknowledgment and tracks any remaining power change separately.
-- The cloud may omit the active RGB value. Android remembers the last acknowledged color and level until it sees a conflicting brightness, temperature or power state. A change from another controller that leaves all three values unchanged can go undetected.
+- The cloud may omit the active RGB value. Android and the bridge each remember the last acknowledged color and level until they see a conflicting brightness, temperature or power state. A change from another controller that leaves all three values unchanged can go undetected.
 - Brightness and warmth slider changes are debounced before the app sends them. Hue and saturation changes stay in the picker until you tap **Apply**.
 
 ## Warmth schedules (`Light.Automations`)
@@ -150,7 +148,7 @@ When running `python oasisd.py` (default `http://127.0.0.1:8765`), these endpoin
 
 The browser uses JSON POST requests under `/api/auth/` for status, password login, starting or cancelling OAuth, callback exchange, Windows integration and sign-out. These routes require a loopback listener and peer, a matching local Host and Origin, and a custom browser header. Forwarding and Tailscale headers are rejected. The Windows handoff uses a per-launch nonce instead of a browser Origin. Proxies must block these routes, especially if they rewrite headers.
 
-The bridge holds one pending verifier in memory for up to ten minutes. It checks the redirect and state before consuming a valid callback. The CLI uses its own pending file. Both share the same local session file. The optional Windows handler records the local destination, nonce and expiry under the current user's Afterglow registry key for the pending state. Windows passes the return URL as a process argument, which can be visible to local process monitoring tools. Use manual return if you prefer.
+The bridge holds one pending verifier in memory for up to ten minutes. It checks the redirect and state before consuming a valid callback. The CLI keeps the verifier in memory for `signin`. Only `auth-url` saves it to disk for `exchange`. Both share the same local session file. The optional Windows handler records the local destination, nonce and expiry under the current user's Afterglow registry key for the pending state. Windows passes the return URL as a process argument, which can be visible to local process monitoring tools. Use manual return if you prefer.
 
 These restrictions apply to sign-in. Keep the lighting API private.
 

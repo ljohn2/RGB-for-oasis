@@ -5,6 +5,8 @@ title: "[Bug] "
 labels: bug
 ---
 
+Before posting, remove passwords, tokens, sign-in return links, device IDs and serial numbers from text and screenshots. Never paste raw `probe` output.
+
 ## What happened
 A clear description of the bug.
 

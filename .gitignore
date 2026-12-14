@@ -5,7 +5,10 @@ oasis_pwa_mockup.html
 
 # Auth tokens, node dumps, and secrets
 tokens.json
+tokens.json.lock
+callback.txt
 pkce.json
+pkce.json.*.lock
 nodes.json
 nodes_raw.json
 *.jks

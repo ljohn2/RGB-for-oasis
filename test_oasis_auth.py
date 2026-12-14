@@ -54,6 +54,58 @@ class Registry:
         del self.keys[hive, path]
 
 
+class ColorTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.bridge = oasisd.OasisBridge(os.path.join(tmp.name, "tokens.json"))
+        self.bridge._tokens = {"test": True}
+        self.nodes = [{"id": name, "config": {"devices": [{"name": "Light"}]},
+                       "params": {"Light": {"Name": name, "Power": True, "Brightness": 80}}}
+                      for name in ("a", "b")]
+        self.writes = []
+
+        def api(method, path, body=None):
+            if method == "GET":
+                return {"node_details": self.nodes}
+            self.writes.append([item["payload"]["Light"] for item in body])
+            return {}
+
+        self.bridge._api = api
+        self.bridge.refresh()
+
+    def test_color_uses_pending_white_brightness(self):
+        self.bridge.set_one("a", {"brightness": 20})
+        self.bridge.refresh()
+        self.bridge.set_one("a", {"color": "#00ff00"})
+        self.assertEqual(self.writes[-1][0]["Light Set"]["green"], 0.0548)
+
+    def test_group_color_preserves_each_level_across_delayed_poll(self):
+        self.bridge.set_all({"color": "#ff0000", "brightness": 20})
+        self.bridge.set_one("b", {"brightness": 55})
+        self.bridge.refresh()
+        self.bridge.set_all({"color": "#00ff00"})
+        self.assertEqual([v["Light Set"]["green"] for v in self.writes[-1]],
+                         [oasisd._rgb_to_pwm((0, 255, 0), b)[1] for b in (20, 55)])
+
+    def test_rgb_survives_unchanged_white_level_until_external_change(self):
+        self.bridge.set_one("a", {"color": "#ff0000", "brightness": 20})
+        with patch("oasisd.time.time", return_value=self.bridge._pending["a"]["expires_at"] + 1):
+            light = self.bridge.refresh()[0]
+            self.assertEqual((light["brightness"], light["syncing"]), (20, False))
+            self.nodes[0]["params"]["Light"]["Brightness"] = 60
+            light = self.bridge.refresh()[0]
+            self.assertEqual((light["brightness"], light["mode"]), (60, "white"))
+
+    def test_white_and_power_off_clear_color(self):
+        for command in ({"kelvin": 2700}, {"power": False}):
+            self.bridge.set_one("a", {"color": "#ff0000"})
+            self.bridge.set_one("a", command)
+            self.assertIsNone(self.bridge.snapshot()["lights"][0]["color"])
+            self.bridge.set_one("a", {"brightness": 40})
+            self.assertNotIn("Light Set", self.writes[-1][0])
+
+
 class AuthTests(unittest.TestCase):
     def setUp(self):
         stack = contextlib.ExitStack()

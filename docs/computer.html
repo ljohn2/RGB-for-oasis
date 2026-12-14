@@ -55,7 +55,7 @@
           <pre><code>python oasis_probe.py signin</code></pre>
           <p>Afterglow opens the Oasis login page in your browser. Google sign-in has been tested. Apple sign-in is still unverified. If your browser asks to open another app, stay in the browser.</p>
           <p>Copy the full return address starting with <code>rainmaker://</code> and paste it into the hidden prompt within 10 minutes. If the browser hides it, open <strong>Network</strong> in the browser’s developer tools and check the last redirect.</p>
-          <p>If hidden input isn’t available in your terminal, run <code>python oasis_probe.py auth-url</code>, save the return address on one line in <code>callback.txt</code> one folder above the project folder (for example, <code>Downloads/callback.txt</code> if the project is in <code>Downloads/RGB-for-oasis</code>), and run:</p>
+          <p>If hidden input isn’t available in your terminal, run <code data-command>python oasis_probe.py auth-url</code>, save the return address on one line in <code>callback.txt</code> one folder above the project folder (for example, <code>Downloads/callback.txt</code> if the project is in <code>Downloads/RGB-for-oasis</code>), and run:</p>
           <pre><code>python oasis_probe.py exchange ../callback.txt</code></pre>
           <p>Delete <code>callback.txt</code> after signing in. Keep the return address private.</p>
         </details>
@@ -130,6 +130,6 @@ with urlopen(request, timeout=30) as response:
     </section>
   </main>
   <footer><span>Unofficial · Independent of Oasis and Mixtiles</span><a href="./">Afterglow home</a><a href="https://github.com/ljohn2/RGB-for-oasis">GitHub</a><a href="https://github.com/ljohn2/RGB-for-oasis/issues">Get help</a></footer>
-  <script src="computer.js?v=1"></script>
+  <script src="computer.js?v=2"></script>
 </body>
 </html>

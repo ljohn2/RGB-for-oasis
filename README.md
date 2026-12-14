@@ -129,7 +129,7 @@ To build the Android app from source, see [docs/BUILDING_ANDROID.md](docs/BUILDI
 
 ### Python CLI and local bridge
 
-Use Python 3.10 or newer (`python`, `py` on Windows, or `python3` on macOS and Linux). Both tools use the standard library, so you can skip `pip install`. Clone the repo (`git clone https://github.com/ljohn2/RGB-for-oasis.git`) or [download the source ZIP](https://github.com/ljohn2/RGB-for-oasis/archive/refs/heads/main.zip), keeping the `web/` folder alongside `oasis_probe.py` and `oasisd.py`.
+Use Python 3.10 or newer (`python`, `py` on Windows, or `python3` on macOS and Linux). Both tools use the standard library, so you can skip `pip install`. Clone the repo (`git clone https://github.com/ljohn2/RGB-for-oasis.git`) or [download the source ZIP](https://github.com/ljohn2/RGB-for-oasis/archive/refs/heads/main.zip), keeping the `web/` folder alongside `oasis_probe.py`, `oasisd.py`, `oasis_auth.py` and `oasis_windows.py`.
 
 You can also follow the [interactive computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html). Using Claude Code, Codex or Antigravity? Point your assistant at [AGENTS.md](AGENTS.md) and it can walk through setup with you.
 
@@ -290,7 +290,7 @@ Yes. Each bulb stores up to 10 RGB schedules through ESP RainMaker's `esp.servic
 
 **Who receives my sign-in information?**
 
-Only Oasis (and Google or Apple if you choose one of those sign-in options). For email sign-in, Afterglow sends your email and password directly to Oasis. For Google or Apple sign-in, the Oasis login page opens in your browser. Session tokens stay on your device: encrypted with Android Keystore on Android, or saved in a local `tokens.json` file on your computer. Afterglow does not run its own login server or collect analytics. See [privacy and storage details](#disclaimer-liability-and-privacy).
+Only Oasis (and Google or Apple if you choose one of those sign-in options). For email sign-in, Afterglow sends your email and password directly to Oasis. For Google or Apple sign-in, the Oasis login page opens in your browser. Afterglow sends tokens to Oasis to access your lights and refresh your session. It stores them locally, encrypted with Android Keystore on Android or in a `tokens.json` file on your computer. Afterglow does not run its own login server or collect analytics. See [privacy and storage details](#disclaimer-liability-and-privacy).
 
 ## Questions and comments
 
