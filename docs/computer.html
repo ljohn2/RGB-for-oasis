@@ -51,9 +51,12 @@
           <summary>Using Google or Apple instead?</summary>
           <p>Run this command and open the link it prints in your browser.</p>
           <pre><code>python oasis_probe.py auth-url</code></pre>
-          <p>Choose Google or Apple (Google has been tested; Apple uses the same flow but has not been verified yet). If your browser asks to open another app, stay in the browser. Copy the full return address starting with <code>rainmaker://</code> and save it in a temporary plain text file like <code>callback.txt</code> outside the repository, or pass the address directly in quotes. Finish within 10 minutes.</p>
+          <p>Choose Google or Apple. Google sign-in has been tested. Apple sign-in is still unverified. If your browser asks to open another app, stay in the browser.</p>
+          <p>Copy the full return address starting with <code>rainmaker://</code>. If the browser hides it, open <strong>Network</strong> in the browser’s developer tools and check the last redirect.</p>
+          <p>Save the address on one line in a plain text file named <code>callback.txt</code>. Put it one folder above the project folder. For example, if the project is in <code>Downloads/RGB-for-oasis</code>, save the file as <code>Downloads/callback.txt</code>.</p>
+          <p>Run this command from the project folder within 10 minutes of running <code>auth-url</code>. The <code>../</code> means one folder up.</p>
           <pre><code>python oasis_probe.py exchange ../callback.txt</code></pre>
-          <p>Delete the temporary file after signing in. Keep the link private. If the browser hides the return address, check the last redirect in its developer tools under Network.</p>
+          <p>Delete <code>callback.txt</code> after signing in. Keep the return address private.</p>
         </details>
         <p class="small">Both tools share a plain text sign-in file. Keep <code>%LOCALAPPDATA%&#92;oasis&#92;tokens.json</code> on Windows or <code>~/oasis/tokens.json</code> on macOS and Linux private.</p>
         <p>Next, <a href="#pwa">open the web app</a> or <a href="#cli">use the terminal</a>.</p>
@@ -71,7 +74,8 @@
         <pre><code>python oasisd.py --host 127.0.0.1 --port 8765</code></pre>
         <p>Open <a href="http://127.0.0.1:8765/" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8765/ ↗</a> on that computer. Leave the terminal running while you use the app. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop it.</p>
         <h3>Install it for quicker access</h3>
-        <p>If your browser offers an install icon or an <strong>Install app</strong> menu item, use it on the local page to add Afterglow as a progressive web app (PWA). You can also bookmark the local address. Start the bridge again whenever you restart your computer.</p>
+        <p>If your browser offers <strong>Install app</strong> or an install icon, use it on the local page to install Afterglow as a progressive web app (PWA). You can also bookmark the page to open it in a browser tab without installing anything. Both options require the bridge to be running.</p>
+        <p>After restarting your computer, run the bridge command again.</p>
         <details>
           <summary>Why won’t the page open on my phone?</summary>
           <p>The address points back to the device you’re using. The bridge has no sign-in screen of its own, so keep it private. For Android, <a href="./#install">install the standalone app</a> to control the lights without a computer.</p>

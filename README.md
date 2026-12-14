@@ -146,11 +146,17 @@ You can also follow the [interactive computer setup guide](https://ljohn2.github
    ```bash
    python oasis_probe.py auth-url
    ```
-   Choose Google or Apple (Google sign-in has been tested; Apple uses the same flow but has not been verified yet). If your browser asks to open another app, stay in the browser. Copy the full return address starting with `rainmaker://` and save it in a temporary plain text file outside the repository (or pass the address directly in quotes). Finish within 10 minutes:
+   Choose Google or Apple. Google sign-in has been tested. Apple sign-in is still unverified. If your browser asks to open another app, stay in the browser.
+
+   Copy the full return address starting with `rainmaker://`. If the browser hides it, open **Network** in the browser’s developer tools and check the last redirect.
+
+   Save the address on one line in a plain text file named `callback.txt`. Put it one folder above the project folder. For example, if the project is in `Downloads/RGB-for-oasis`, save the file as `Downloads/callback.txt`.
+
+   Run this command from the project folder within 10 minutes of running `auth-url`. The `../` means one folder up.
    ```bash
    python oasis_probe.py exchange ../callback.txt
    ```
-   Delete the temporary file after signing in and keep the link private. If the browser hides the return address, check the last redirect in its developer tools under **Network**.
+   Delete `callback.txt` after signing in. Keep the return address private.
 
    </details>
 
@@ -167,7 +173,9 @@ You can also follow the [interactive computer setup guide](https://ljohn2.github
    ```bash
    python oasisd.py --host 127.0.0.1 --port 8765
    ```
-   Open `http://127.0.0.1:8765` on the computer running the bridge. This address works only on that computer and has no sign-in screen of its own, so keep it private. Leave the terminal running while you use the app, and use your browser's **Install app** option (or a bookmark) to add Afterglow as a PWA. If you switch accounts with the CLI, restart the bridge afterward.
+   Open `http://127.0.0.1:8765` on the computer running the bridge. This address works only on that computer. The bridge has no sign-in screen of its own, so keep it private. Leave the terminal running while you use the app. If you switch accounts with the CLI, restart the bridge.
+
+   If your browser offers **Install app** or an install icon, use it on the local page to install Afterglow as a progressive web app (PWA). You can also bookmark the page to open it in a browser tab without installing anything. Both options require the bridge to be running.
 
    <details>
    <summary>Setting RGB colors from Python</summary>
