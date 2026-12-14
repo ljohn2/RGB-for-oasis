@@ -42,16 +42,16 @@
       </div>
       <div>
         <h3>1. Open the project folder</h3>
-        <p>Extract the ZIP and open a terminal in the folder containing <code>oasis_probe.py</code> and <code>oasisd.py</code>. Keep the <code>web</code> folder alongside them. Check your Python version.</p>
+        <p>Extract the ZIP (or run <code>git clone https://github.com/ljohn2/RGB-for-oasis.git</code>) and open a terminal in the folder containing <code>oasis_probe.py</code> and <code>oasisd.py</code>. Keep the <code>web</code> folder alongside them. Check your Python version.</p>
         <pre><code>python --version</code></pre>
         <h3>2. Sign in with your Oasis account</h3>
         <p>Replace the example email with yours. Enter your password when prompted. It stays hidden as you type.</p>
         <pre><code>python oasis_probe.py login you@example.com</code></pre>
         <details>
-          <summary>Using Google instead?</summary>
+          <summary>Using Google or Apple instead?</summary>
           <p>Run this command and open the link it prints in your browser.</p>
           <pre><code>python oasis_probe.py auth-url</code></pre>
-          <p>Choose Google. If your browser asks to open another app, stay in the browser. Copy the full return address starting with <code>rainmaker://</code> into a temporary plain text file named <code>callback.txt</code> one folder above the project folder. Finish within 10 minutes.</p>
+          <p>Choose Google or Apple (Google has been tested; Apple uses the same flow but has not been verified yet). If your browser asks to open another app, stay in the browser. Copy the full return address starting with <code>rainmaker://</code> and save it in a temporary plain text file like <code>callback.txt</code> outside the repository, or pass the address directly in quotes. Finish within 10 minutes.</p>
           <pre><code>python oasis_probe.py exchange ../callback.txt</code></pre>
           <p>Delete the temporary file after signing in. Keep the link private. If the browser hides the return address, check the last redirect in its developer tools under Network.</p>
         </details>
