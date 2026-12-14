@@ -252,7 +252,7 @@ Use Afterglow only with accounts and lights you own or have permission to contro
 
 When you sign in on Android, Afterglow either sends your email and password directly to the Oasis cloud or opens the Oasis login page in your browser for Google or Apple sign-in. It saves your email, session tokens and cached bulb details in private app storage on your phone, encrypting saved tokens and temporary sign-in state with Android Keystore. Afterglow sends an access token to Oasis with each device request and a refresh token when it needs to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
 
-On a computer, you can sign in through the Python CLI with a password or use OAuth in your browser. The CLI and bridge share a local `tokens.json` file and send tokens to the Oasis services to authorize requests and renew sessions. The CLI can also write sign-in state and device details to `pkce.json`, `nodes_raw.json` and `nodes.json`. Keep those files private. Signing out on Android does not clear them.
+On a computer, you can sign in through the local web app or the Python CLI with email, Google or Apple. The bridge and CLI share a local `tokens.json` file and send tokens to the Oasis services to authorize requests and renew sessions. Depending on the commands you run, the CLI can also write temporary sign-in state and device details to `pkce.json`, `nodes_raw.json` and `nodes.json`. Keep those files private. Signing out in the web app removes the shared local session on that computer, while signing out on Android clears only the phone's session.
 
 Afterglow does not run a separate login server or collect usage analytics. See the [interoperability notice](NOTICE.md) for the scope of the tools and the [API guide](docs/API_AND_ARCHITECTURE.md) for technical details.
 
@@ -260,11 +260,15 @@ Afterglow does not run a separate login server or collect usage analytics. See t
 
 **Where can I download the Afterglow Android APK?**
 
-Open the [latest release](https://github.com/ljohn2/RGB-for-oasis/releases/latest) and choose the file ending in .apk under Assets. You need Android 8.0 or newer and the Oasis account you used to set up your lights. See the [installation guide](https://ljohn2.github.io/RGB-for-oasis/#install).
+Open the [latest release](https://github.com/ljohn2/RGB-for-oasis/releases/latest) and choose the file ending in `.apk` under Assets. You need Android 8.0 or newer and the Oasis account you used to set up your lights. See the [installation guide](https://ljohn2.github.io/RGB-for-oasis/#install).
 
 **Can I sign in with Google or Apple?**
 
-Google sign-in has been tested on Android. Apple sign-in is available but hasn’t been verified yet. If you also have the official Oasis app installed, Android may ask which app to open after you sign in. Choose **Afterglow**. If the Oasis app opens automatically, open Android **Settings → Apps → Oasis → Open by default** and clear its default link setting.
+Yes, on both Android and a computer. Google sign-in has been tested on both. Apple sign-in is available, though it has not been verified yet.
+
+On Android, if you also have the official Oasis app installed, Android may ask which app to open after you sign in. Choose **Afterglow**. If the Oasis app opens automatically, open Android **Settings → Apps → Oasis → Open by default** and clear its default link setting.
+
+On a computer, run `python oasisd.py` to sign in through the local web app, or run `python oasis_probe.py signin` in a terminal. Windows users can enable automatic sign-in return in the web app or paste the `rainmaker://` return link manually. See the [computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html) for details.
 
 **Can I change the color of one lamp without turning on the others?**
 
@@ -276,7 +280,7 @@ RGB control has been tested on Oasis Ambient lamps. Compatibility with other Hey
 
 **Does the Android app require a computer or local server?**
 
-No. The Android app communicates directly with the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. The Python bridge (`oasisd.py`) and CLI (`oasis_probe.py`) are optional tools for desktop, web/PWA, or scripted control.
+No. The Android app talks directly to the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. The Python bridge (`oasisd.py`) and CLI (`oasis_probe.py`) are optional tools for desktop, web/PWA or scripted control.
 
 **Do RGB color schedules run when my phone is offline?**
 
@@ -284,7 +288,7 @@ Yes. Each bulb stores up to 10 RGB schedules through ESP RainMaker's `esp.servic
 
 **Who receives my sign-in information?**
 
-The Android app sends your email and password to Oasis for sign-in. The app stores session tokens locally and sends them to Oasis when needed. See [privacy and storage details](#disclaimer-liability-and-privacy) for Android and Python.
+Only Oasis (and Google or Apple if you choose one of those sign-in options). For email sign-in, Afterglow sends your email and password directly to Oasis. For Google or Apple sign-in, the Oasis login page opens in your browser. Session tokens stay on your device: encrypted with Android Keystore on Android, or saved in a local `tokens.json` file on your computer. Afterglow does not run its own login server or collect analytics. See [privacy and storage details](#disclaimer-liability-and-privacy).
 
 ## Questions and comments
 
