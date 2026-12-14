@@ -21,6 +21,7 @@ CLIENT = "20hc2tbnm5cqipo83tq7fr6lt1"
 REDIRECT = "rainmaker://com.mixtiles.oasis/success"
 API = "https://0sb7eb48mj.execute-api.us-east-1.amazonaws.com/dev/v1"
 SCOPE = "openid email profile aws.cognito.signin.user.admin"
+PKCE_TTL_S = 600
 DIR = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "oasis")
 os.makedirs(DIR, exist_ok=True)
 STATE_F = os.path.join(DIR, "pkce.json")
@@ -99,14 +100,87 @@ def _normalize_tokens(payload, existing=None):
     return d
 
 
+def _extract_access_token(payload):
+    if not isinstance(payload, dict):
+        return ""
+    for key in ("access_token", "accesstoken"):
+        tok = payload.get(key)
+        if isinstance(tok, str) and tok and not any(ch.isspace() or ord(ch) < 32 for ch in tok):
+            return tok
+    return ""
+
+
+def _same_session(a, b):
+    sid_a, sid_b = a.get("session_id"), b.get("session_id")
+    if sid_a or sid_b:
+        return sid_a == sid_b
+    return (
+        a.get("auth_mode") == b.get("auth_mode")
+        and a.get("username") == b.get("username")
+        and (
+            (a.get("refresh_token") and a.get("refresh_token") == b.get("refresh_token"))
+            or (a.get("access_token") and a.get("access_token") == b.get("access_token"))
+        )
+    )
+
+
+def _clear_state_file(expected_state=None):
+    if expected_state is not None:
+        try:
+            current = load(STATE_F)
+            if not isinstance(current, dict) or current.get("state") != expected_state:
+                return
+        except Exception:
+            return
+    try:
+        os.remove(STATE_F)
+    except FileNotFoundError:
+        pass
+
+
+def parse_oauth_callback(redirect_url, expected_state):
+    """Validate an OAuth redirect URL strictly against REDIRECT and expected_state."""
+    if not expected_state:
+        raise RuntimeError("No pending OAuth state.")
+    raw = (redirect_url or "").strip()
+    parsed = urllib.parse.urlparse(raw)
+    if raw.split("?", 1)[0] != REDIRECT or parsed.fragment:
+        raise RuntimeError("Callback URL does not match the expected Oasis redirect URI.")
+
+    params = {}
+    for k, v in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True):
+        if k in params:
+            raise RuntimeError("Callback URL contains duplicate parameters.")
+        params[k] = v
+
+    if params.get("state") != expected_state:
+        raise RuntimeError("OAuth state mismatch. Please run auth-url and try again.")
+
+    code = params.get("code")
+    err = params.get("error")
+    if code is not None and err is not None:
+        raise RuntimeError("Callback URL contains both code and error.")
+    if err:
+        _clear_state_file(expected_state)
+        if err == "access_denied":
+            raise RuntimeError("OAuth sign-in was cancelled.")
+        raise RuntimeError("OAuth sign-in failed. Please try again.")
+    if not code or any(ch.isspace() or ord(ch) < 32 for ch in code):
+        raise RuntimeError("Callback URL did not contain a valid authorization code.")
+    return code
+
+
 def login_password(email, password=None):
     if password is None:
         print("Afterglow is independent of Oasis and Mixtiles. Sign-in sends your credentials to the Oasis cloud.", file=sys.stderr)
         password = getpass.getpass(f"Oasis password for {email}: ")
     r = post_json(API + "/login2", {"user_name": email, "password": password})
+    if not _extract_access_token(r):
+        raise RuntimeError("Login did not return an access token.")
     d = _normalize_tokens(r)
     d["auth_mode"] = "password"
     d["username"] = email
+    d["session_id"] = secrets.token_hex(16)
     save(TOKEN_F, d)
     print("tokens saved (password mode):", sorted(k for k in d if k.endswith("token")))
 
@@ -129,6 +203,12 @@ def tokens():
                     "refresh_token": d["refresh_token"],
                 },
             )
+        if not _extract_access_token(r):
+            raise RuntimeError("Token refresh did not return an access token.")
+        if os.path.isfile(TOKEN_F):
+            latest = load(TOKEN_F)
+            if isinstance(latest, dict) and not _same_session(d, latest):
+                raise RuntimeError("Session changed during token refresh.")
         d = _normalize_tokens(r, d)
         save(TOKEN_F, d)
     return d
@@ -142,7 +222,7 @@ def auth_url():
         .rstrip("=")
     )
     st = secrets.token_urlsafe(24)
-    save(STATE_F, {"verifier": ver, "state": st})
+    save(STATE_F, {"verifier": ver, "state": st, "created": time.time()})
     q = {
         "response_type": "code",
         "client_id": CLIENT,
@@ -160,38 +240,42 @@ def exchange(url_or_file):
         with open(url_or_file, encoding="utf-8") as f:
             lines = [ln.strip() for ln in f if ln.strip()]
         if not lines:
-            raise RuntimeError(f"Callback file is empty: {url_or_file}")
+            raise RuntimeError("Callback file is empty.")
         redirect_url = lines[-1]
     else:
         redirect_url = url_or_file.strip()
 
-    q = urllib.parse.parse_qs(urllib.parse.urlparse(redirect_url).query)
-    if "error" in q:
-        raise RuntimeError(
-            f"OAuth error: {q.get('error')} {q.get('error_description', '')}"
-        )
-    if "code" not in q:
-        raise RuntimeError(f"No authorization code found in: {redirect_url}")
-
+    if not os.path.isfile(STATE_F):
+        raise RuntimeError("No pending OAuth login found. Run auth-url first.")
     st = load(STATE_F)
-    got_state = q.get("state", [""])[0]
-    if got_state.replace(" ", "") != st["state"]:
-        raise RuntimeError(
-            f"State mismatch: got {got_state!r}, expected {st['state']!r}"
-        )
+    created = st.get("created", 0)
+    if not isinstance(created, (int, float)) or created <= 0 or time.time() - created > PKCE_TTL_S:
+        _clear_state_file()
+        raise RuntimeError("Pending OAuth login expired. Run auth-url again.")
 
-    d = post_form(
+    code = parse_oauth_callback(redirect_url, st.get("state", ""))
+    verifier = st.get("verifier", "")
+    if not verifier:
+        _clear_state_file()
+        raise RuntimeError("Pending OAuth state is incomplete. Run auth-url again.")
+
+    r = post_form(
         HOST + "/oauth2/token",
         {
             "grant_type": "authorization_code",
             "client_id": CLIENT,
-            "code": q["code"][0],
+            "code": code,
             "redirect_uri": REDIRECT,
-            "code_verifier": st["verifier"],
+            "code_verifier": verifier,
         },
     )
-    d["obtained"] = time.time()
+    if not _extract_access_token(r):
+        raise RuntimeError("Token exchange did not return an access token.")
+    d = _normalize_tokens(r)
+    d["auth_mode"] = "oauth"
+    d["session_id"] = secrets.token_hex(16)
     save(TOKEN_F, d)
+    _clear_state_file(expected_state=st.get("state"))
     print("tokens saved:", sorted(k for k in d if k.endswith("token")))
 
 

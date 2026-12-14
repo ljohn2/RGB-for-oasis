@@ -178,7 +178,44 @@ class OasisBridge:
         with open(self._token_file, "w", encoding="utf-8") as f:
             json.dump(self._tokens, f, indent=2)
 
+    @staticmethod
+    def _same_session(a: dict[str, Any], b: dict[str, Any]) -> bool:
+        sid_a, sid_b = a.get("session_id"), b.get("session_id")
+        if sid_a or sid_b:
+            return sid_a == sid_b
+        return (
+            a.get("auth_mode") == b.get("auth_mode")
+            and a.get("username") == b.get("username")
+            and (
+                (a.get("refresh_token") and a.get("refresh_token") == b.get("refresh_token"))
+                or (a.get("access_token") and a.get("access_token") == b.get("access_token"))
+            )
+        )
+
+    def _read_disk_tokens(self) -> dict[str, Any] | None:
+        if not os.path.isfile(self._token_file):
+            return None
+        try:
+            with open(self._token_file, encoding="utf-8") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else None
+        except Exception:
+            return None
+
+    @staticmethod
+    def _valid_access_token(payload: Any) -> str:
+        if not isinstance(payload, dict):
+            return ""
+        for key in ("access_token", "accesstoken"):
+            tok = payload.get(key)
+            if isinstance(tok, str) and tok and not any(ch.isspace() or ord(ch) < 32 for ch in tok):
+                return tok
+        return ""
+
     def _refresh_tokens(self) -> None:
+        disk = self._read_disk_tokens()
+        if disk is not None and not self._same_session(self._tokens, disk):
+            raise RuntimeError("Session changed; restart oasisd to use the new login")
         rt = self._tokens.get("refresh_token")
         if not rt:
             raise RuntimeError("No refresh_token available; run oasis_probe.py login")
@@ -198,6 +235,11 @@ class OasisBridge:
                     "refresh_token": rt,
                 },
             )
+        if not self._valid_access_token(resp):
+            raise RuntimeError("Token refresh did not return an access token")
+        latest_disk = self._read_disk_tokens()
+        if latest_disk is not None and not self._same_session(self._tokens, latest_disk):
+            raise RuntimeError("Session changed; restart oasisd to use the new login")
         for src, dst in (
             ("access_token", "access_token"),
             ("accesstoken", "access_token"),

@@ -1,8 +1,15 @@
-"""Unit tests for oasis_probe.py lighting parameter guardrails."""
+"""Unit tests for oasis_probe.py and oasisd.py guardrails and OAuth handling."""
 
+import contextlib
+import io
+import os
+import tempfile
+import time
 import unittest
+from unittest.mock import patch
 
 import oasis_probe
+import oasisd
 
 
 class OasisProbeSetGuardrailTests(unittest.TestCase):
@@ -46,6 +53,139 @@ class OasisProbeSetGuardrailTests(unittest.TestCase):
         self.assertTrue(
             {"openid", "email", "profile", "aws.cognito.signin.user.admin"}.issubset(scopes)
         )
+
+
+class OasisOAuthAndSessionTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._orig_state_f = oasis_probe.STATE_F
+        self._orig_token_f = oasis_probe.TOKEN_F
+        oasis_probe.STATE_F = os.path.join(self._tmp.name, "pkce.json")
+        oasis_probe.TOKEN_F = os.path.join(self._tmp.name, "tokens.json")
+
+    def tearDown(self):
+        oasis_probe.STATE_F = self._orig_state_f
+        oasis_probe.TOKEN_F = self._orig_token_f
+        self._tmp.cleanup()
+
+    def test_callback_validation_rejects_malformed_duplicate_and_wrong_state(self):
+        self.assertEqual(
+            oasis_probe.parse_oauth_callback(
+                f"{oasis_probe.REDIRECT}?code=abc123&state=secret_state",
+                "secret_state",
+            ),
+            "abc123",
+        )
+        bad_urls = [
+            f"https://example.invalid/success?code=abc&state=secret_state",
+            f"{oasis_probe.REDIRECT}?code=abc&state=secret_state#frag",
+            f"{oasis_probe.REDIRECT}?code=abc&state=secret+state",
+            f"{oasis_probe.REDIRECT}?code=abc&state=secret_state&state=other",
+            f"{oasis_probe.REDIRECT}?code=a&code=b&state=secret_state",
+            f"{oasis_probe.REDIRECT}?code=abc&error=access_denied&state=secret_state",
+            f"{oasis_probe.REDIRECT}?error=access_denied&state=wrong",
+            f"{oasis_probe.REDIRECT}?state=secret_state",
+            f"{oasis_probe.REDIRECT}?code=has%20space&state=secret_state",
+        ]
+        for url in bad_urls:
+            with self.assertRaises(RuntimeError) as ctx:
+                oasis_probe.parse_oauth_callback(url, "secret_state")
+            self.assertNotIn("secret_state", str(ctx.exception))
+            self.assertNotIn("rainmaker://", str(ctx.exception))
+
+    def test_exchange_clears_state_and_rejects_expired_or_empty_token_response(self):
+        oasis_probe.save(
+            oasis_probe.STATE_F,
+            {"state": "st1", "verifier": "ver1", "created": time.time() - oasis_probe.PKCE_TTL_S - 5},
+        )
+        with self.assertRaises(RuntimeError):
+            oasis_probe.exchange(f"{oasis_probe.REDIRECT}?code=abc&state=st1")
+        self.assertFalse(os.path.exists(oasis_probe.STATE_F))
+
+        oasis_probe.save(oasis_probe.TOKEN_F, {"access_token": "existing", "session_id": "s0"})
+        oasis_probe.save(
+            oasis_probe.STATE_F,
+            {"state": "st2", "verifier": "ver2", "created": time.time()},
+        )
+        with patch.object(oasis_probe, "post_form", return_value={}):
+            with self.assertRaises(RuntimeError):
+                oasis_probe.exchange(f"{oasis_probe.REDIRECT}?code=abc&state=st2")
+        self.assertEqual(oasis_probe.load(oasis_probe.TOKEN_F)["access_token"], "existing")
+
+        with patch.object(
+            oasis_probe,
+            "post_form",
+            return_value={"access_token": "fresh", "refresh_token": "rt"},
+        ), contextlib.redirect_stdout(io.StringIO()):
+            oasis_probe.exchange(f"{oasis_probe.REDIRECT}?code=abc&state=st2")
+        self.assertFalse(os.path.exists(oasis_probe.STATE_F))
+        saved = oasis_probe.load(oasis_probe.TOKEN_F)
+        self.assertEqual(saved["access_token"], "fresh")
+        self.assertEqual(saved["auth_mode"], "oauth")
+        self.assertTrue(saved.get("session_id"))
+
+    def test_refresh_rejects_empty_response_without_advancing_obtained(self):
+        oasis_probe.save(
+            oasis_probe.TOKEN_F,
+            {"access_token": "old", "refresh_token": "rt", "obtained": 0},
+        )
+        for bad in ({}, {"access_token": "   "}, {"access_token": 123}):
+            with patch.object(oasis_probe, "post_form", return_value=bad):
+                with self.assertRaises(RuntimeError):
+                    oasis_probe.tokens()
+        saved = oasis_probe.load(oasis_probe.TOKEN_F)
+        self.assertEqual(saved["access_token"], "old")
+        self.assertEqual(saved["obtained"], 0)
+
+    def test_cli_refresh_does_not_overwrite_concurrent_new_login(self):
+        old = {"access_token": "first", "refresh_token": "r1", "session_id": "A", "obtained": 0}
+        new = {"access_token": "second", "refresh_token": "r2", "session_id": "B", "obtained": time.time()}
+        oasis_probe.save(oasis_probe.TOKEN_F, old)
+
+        def concurrent_login(*_args, **_kwargs):
+            oasis_probe.save(oasis_probe.TOKEN_F, new)
+            return {"access_token": "first-refreshed"}
+
+        with patch.object(oasis_probe, "post_form", side_effect=concurrent_login):
+            with self.assertRaises(RuntimeError):
+                oasis_probe.tokens()
+        self.assertEqual(oasis_probe.load(oasis_probe.TOKEN_F)["session_id"], "B")
+
+    def test_older_exchange_does_not_delete_newer_pending_pkce(self):
+        oasis_probe.save(
+            oasis_probe.STATE_F,
+            {"state": "st_old", "verifier": "v_old", "created": time.time()},
+        )
+
+        def start_newer(*_args, **_kwargs):
+            oasis_probe.save(
+                oasis_probe.STATE_F,
+                {"state": "st_new", "verifier": "v_new", "created": time.time()},
+            )
+            return {"access_token": "tok_old"}
+
+        with patch.object(oasis_probe, "post_form", side_effect=start_newer), contextlib.redirect_stdout(
+            io.StringIO()
+        ):
+            oasis_probe.exchange(f"{oasis_probe.REDIRECT}?code=abc&state=st_old")
+        self.assertTrue(os.path.exists(oasis_probe.STATE_F))
+        self.assertEqual(oasis_probe.load(oasis_probe.STATE_F)["state"], "st_new")
+
+    def test_bridge_rejects_command_after_account_switch(self):
+        oasis_probe.save(
+            oasis_probe.TOKEN_F,
+            {"access_token": "old_tok", "refresh_token": "old_rt", "session_id": "sess_a", "obtained": 0},
+        )
+        bridge = oasisd.OasisBridge(token_file=oasis_probe.TOKEN_F)
+        oasis_probe.save(
+            oasis_probe.TOKEN_F,
+            {"access_token": "new_login", "refresh_token": "new_rt", "session_id": "sess_b", "obtained": time.time()},
+        )
+        with patch.object(oasisd, "_http_json", return_value={"access_token": "stale_refresh"}) as mock_http:
+            with self.assertRaises(RuntimeError):
+                bridge._api("PUT", "/user/nodes/params", [{"node_id": "old-node"}])
+        mock_http.assert_not_called()
+        self.assertEqual(oasis_probe.load(oasis_probe.TOKEN_F)["access_token"], "new_login")
 
 
 if __name__ == "__main__":
