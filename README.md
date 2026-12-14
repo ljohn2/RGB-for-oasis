@@ -100,15 +100,19 @@ The cloud can take about 20 seconds to report a change. To keep the sliders from
 
 ### Local Python bridge and PWA (`oasisd.py` and `web/`)
 
+<p>
+  <a href="docs/images/web-app.png"><img src="docs/images/web-app.png" alt="Afterglow web app showing violet room controls and a separate desk lamp at 80% brightness" width="360" /></a>
+</p>
+
 The bridge runs at `http://127.0.0.1:8765` and uses only the Python standard library. It polls for changes in the background, refreshes tokens automatically and shows your adjustments while it waits for the cloud to confirm them. It uses the same RGB calibration as the Android app.
 
-You can install the mobile web app (`web/index.html`, `manifest.webmanifest`, `sw.js`) as a PWA. Adjust brightness and color temperature in Kelvin for one bulb or the whole room. Choose a warmth preset, pick one of eight RGB swatches or mix a custom color.
+You can install the web app (`web/index.html`, `manifest.webmanifest`, `sw.js`) as a PWA from your browser. Adjust brightness and color temperature in Kelvin for one bulb or the whole room. Choose a warmth preset, pick one of eight RGB swatches or choose **Custom** to mix your own color.
 
-Scripts and dashboards can use the JSON endpoints `/api/lights`, `/api/all/set`, `/api/light/<id>/set` and `/api/refresh`. For remote access over Tailscale, run `tailscale serve --bg 8765`.
+Scripts and dashboards can use the JSON endpoints `/api/lights`, `/api/all/set`, `/api/light/<id>/set` and `/api/refresh`. For remote access over Tailscale, run `tailscale serve --bg 8765`. See the [computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html) for step-by-step instructions.
 
 ### Python CLI (`oasis_probe.py`)
 
-Use the CLI to sign in, inspect RainMaker node metadata and parameters, or control a single bulb from the terminal. It uses only the Python standard library.
+Use the CLI to sign in, inspect RainMaker node metadata and parameters, or control a single bulb from the terminal. It uses only the Python standard library. The `set` command accepts only `Power` (`true` or `false`), `Brightness` (`1` to `100`) and `CCT` (`1000` to `4000` K). For RGB control from Python scripts, send requests to the local bridge API.
 
 ## Installation and quick start
 
@@ -125,27 +129,67 @@ To build the Android app from source, see [docs/BUILDING_ANDROID.md](docs/BUILDI
 
 ### Python CLI and local bridge
 
-Use Python 3.10 or newer. Both tools use the standard library, so you can skip `pip install`.
+Use Python 3.10 or newer (`python`, `py` on Windows, or `python3` on macOS and Linux). Both tools use the standard library, so you can skip `pip install`. Clone the repo (`git clone https://github.com/ljohn2/RGB-for-oasis.git`) or [download the source ZIP](https://github.com/ljohn2/RGB-for-oasis/archive/refs/heads/main.zip), keeping the `web/` folder alongside `oasis_probe.py` and `oasisd.py`.
 
-1. Sign in once.
+You can also follow the [interactive computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html).
+
+1. Sign in once with your Oasis account.
    ```bash
    python oasis_probe.py login your-email@example.com
    ```
    Keep the session file private. The Python tools store tokens as plain text in `%LOCALAPPDATA%\oasis\tokens.json` on Windows or `~/oasis/tokens.json` on macOS and Linux, outside this repository.
 
-2. Inspect or control bulbs from the terminal.
+   <details>
+   <summary>Signing in with Google or Apple instead</summary>
+
+   Run `auth-url` and open the printed link in your browser:
+   ```bash
+   python oasis_probe.py auth-url
+   ```
+   Choose Google or Apple (Google sign-in has been tested; Apple uses the same flow but has not been verified yet). If your browser asks to open another app, stay in the browser. Copy the full return address starting with `rainmaker://` and save it in a temporary plain text file outside the repository (or pass the address directly in quotes). Finish within 10 minutes:
+   ```bash
+   python oasis_probe.py exchange ../callback.txt
+   ```
+   Delete the temporary file after signing in and keep the link private. If the browser hides the return address, check the last redirect in its developer tools under **Network**.
+
+   </details>
+
+2. Inspect or control bulbs from the terminal. Keep `probe` output private because it includes device IDs.
    ```bash
    python oasis_probe.py probe
    python oasis_probe.py set 0 Power true
    python oasis_probe.py set 0 Brightness 75
    python oasis_probe.py set 0 CCT 2400
    ```
+   Replace `0` with the number in brackets next to your bulb, or use its name in quotes.
 
 3. Start the local bridge and PWA.
    ```bash
    python oasisd.py --host 127.0.0.1 --port 8765
    ```
-   Open `http://127.0.0.1:8765` on the computer running the bridge. This address works only on that computer. The bridge still uses the Oasis cloud.
+   Open `http://127.0.0.1:8765` on the computer running the bridge. This address works only on that computer and has no sign-in screen of its own, so keep it private. Leave the terminal running while you use the app, and use your browser's **Install app** option (or a bookmark) to add Afterglow as a PWA. If you switch accounts with the CLI, restart the bridge afterward.
+
+   <details>
+   <summary>Setting RGB colors from Python</summary>
+
+   With the local bridge running, save this example as `violet.py` and run `python violet.py` to turn on all lights and set them to violet at 60% brightness:
+   ```python
+   import json
+   from urllib.request import Request, urlopen
+
+   url = "http://127.0.0.1:8765/api/all/set"
+   body = {"color": "#8b5cf6", "brightness": 60}
+   request = Request(
+       url,
+       data=json.dumps(body).encode(),
+       headers={"Content-Type": "application/json"},
+   )
+   with urlopen(request, timeout=30) as response:
+       print(response.status)
+   ```
+   For a single light, send to `/api/light/<id>/set` using its ID from `/api/lights`. See [docs/API_AND_ARCHITECTURE.md](docs/API_AND_ARCHITECTURE.md) for the full list of endpoints.
+
+   </details>
 
 ## Documentation
 
