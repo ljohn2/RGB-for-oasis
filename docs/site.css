@@ -158,3 +158,39 @@ footer span { margin-right: auto }
   .hero { gap: 8px; padding-top: 4px }
   .actions { margin-top: 10px }
 }
+
+/* Computer overview and setup guide */
+.computer { display: grid; grid-template-columns: 1.2fr 1fr; gap: 7%; align-items: center }
+.computer figure { width: min(100%, 390px); justify-self: center; text-align: center }
+.computer img { border-radius: 18px; box-shadow: 0 18px 45px #0005 }
+.computer figcaption { margin-top: 12px }
+.computer .actions { margin-top: 28px }
+.guide .intro { padding-block: clamp(42px, 7vw, 88px) }
+.guide h1 { font-size: clamp(2.3rem, 6.5vw, 5rem) }
+.guide h1 em { max-width: none; font-size: 1em }
+.guide h1 + p { max-width: 54ch }
+.guide .split > div { min-width: 0; overflow-wrap: anywhere }
+.guide h3 { margin: 32px 0 0; font-size: 1.24rem; letter-spacing: -.025em }
+.guide h3:first-child { margin-top: 0 }
+.guide p { margin-block: 12px 20px }
+.guide .label { margin-top: 0 }
+.guide code, .guide kbd { color: var(--ink); font: .9em/1.55 Consolas, monospace }
+.guide pre { margin: 12px 0; padding: 16px; border-radius: 12px; border: 1px solid var(--rule); background: #0e0c0e; white-space: pre-wrap; overflow-wrap: anywhere }
+.guide pre code { color: #ffdbb7; font-size: .88rem; padding-block: 10px; min-width: 0 }
+.guide pre:has(button) { display: flex; gap: 12px; align-items: start; justify-content: space-between; padding: 8px 8px 8px 16px }
+.guide button, .launcher select { background: #302a2d; color: var(--ink); border: 1px solid var(--rule); border-radius: 9px; min-height: 44px; padding: 0 12px; font: 600 .85rem system-ui, sans-serif; cursor: pointer }
+.guide button:hover, .launcher select:hover { border-color: var(--accent) }
+.launcher select { margin-left: 8px }
+.guide details { padding-block: 10px }
+@media(max-width:800px) {
+  .computer { grid-template-columns: 1fr; gap: 24px }
+  .guide .split { gap: 12px }
+  .guide .split > div:first-child p:last-child { margin-bottom: 8px }
+}
+@media(max-width:580px) {
+  nav a { font-size: clamp(.77rem, 3.6vw, .9rem) }
+  .guide pre:has(button) { flex-direction: column; align-items: stretch; gap: 0; padding: 8px 12px }
+  .guide pre button { align-self: flex-end }
+  .guide pre code { font-size: .82rem }
+  .computer .actions { align-items: start }
+}

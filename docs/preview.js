@@ -60,7 +60,7 @@ demo.hidden = false;
 const viewer = document.querySelector('.viewer');
 if (viewer.showModal) {
   const image = viewer.querySelector('img');
-  for (const link of document.querySelectorAll('.gallery a')) {
+  for (const link of document.querySelectorAll('figure a')) {
     link.setAttribute('aria-haspopup', 'dialog');
     link.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;

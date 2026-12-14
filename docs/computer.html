@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set up Afterglow | Web app and Python tools for Oasis lights</title>
+  <meta name="description" content="Run the Afterglow web app on your computer, install it as a PWA or control Oasis Ambient lights from Python. Includes sign-in steps and commands.">
+  <link rel="canonical" href="https://ljohn2.github.io/RGB-for-oasis/computer.html">
+  <link rel="icon" href="soft-tilt.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#141214">
+  <link rel="stylesheet" href="site.css?v=6">
+</head>
+<body class="guide">
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <a class="brand" href="./"><img src="soft-tilt.svg" width="40" height="40" alt="">Afterglow</a>
+    <nav aria-label="Main"><a href="./#install">Android</a><a href="#setup">Setup</a><a href="#pwa">Web app</a><a href="#cli">Python</a></nav>
+  </header>
+  <main id="main">
+    <section class="intro">
+      <p class="label">Afterglow for computers</p>
+      <h1>Set up Afterglow<br><em>on your computer</em></h1>
+      <p>Use the web app to mix a custom color, or run a command to dim a lamp. Both tools use the same sign-in and need an internet connection to reach Oasis.</p>
+      <div class="actions">
+        <a class="button" href="https://github.com/ljohn2/RGB-for-oasis/archive/refs/heads/main.zip">Download source ZIP ↓</a>
+        <a href="#setup">Setup instructions ↓</a>
+      </div>
+    </section>
+    <section class="split" id="setup">
+      <div>
+        <p class="label">Start here</p>
+        <h2>Get ready and sign in</h2>
+        <p>Use <a href="https://www.python.org/downloads/">Python 3.10 or newer</a>. Everything else comes with Python.</p>
+        <label class="launcher" hidden>Python command
+          <select>
+            <option>python</option>
+            <option>python3</option>
+            <option>py</option>
+          </select>
+        </label>
+        <p class="small">If your terminal can’t find <code>python</code>, try <code>py</code> on Windows or <code>python3</code> on macOS and Linux.</p>
+      </div>
+      <div>
+        <h3>1. Open the project folder</h3>
+        <p>Extract the ZIP and open a terminal in the folder containing <code>oasis_probe.py</code> and <code>oasisd.py</code>. Keep the <code>web</code> folder alongside them. Check your Python version.</p>
+        <pre><code>python --version</code></pre>
+        <h3>2. Sign in with your Oasis account</h3>
+        <p>Replace the example email with yours. Enter your password when prompted. It stays hidden as you type.</p>
+        <pre><code>python oasis_probe.py login you@example.com</code></pre>
+        <details>
+          <summary>Using Google instead?</summary>
+          <p>Run this command and open the link it prints in your browser.</p>
+          <pre><code>python oasis_probe.py auth-url</code></pre>
+          <p>Choose Google. If your browser asks to open another app, stay in the browser. Copy the full return address starting with <code>rainmaker://</code> into a temporary plain text file named <code>callback.txt</code> one folder above the project folder. Finish within 10 minutes.</p>
+          <pre><code>python oasis_probe.py exchange ../callback.txt</code></pre>
+          <p>Delete the temporary file after signing in. Keep the link private. If the browser hides the return address, check the last redirect in its developer tools under Network.</p>
+        </details>
+        <p class="small">Both tools share a plain text sign-in file. Keep <code>%LOCALAPPDATA%&#92;oasis&#92;tokens.json</code> on Windows or <code>~/oasis/tokens.json</code> on macOS and Linux private.</p>
+        <p>Next, <a href="#pwa">open the web app</a> or <a href="#cli">use the terminal</a>.</p>
+      </div>
+    </section>
+    <section class="split" id="pwa">
+      <div>
+        <p class="label">Web app · PWA</p>
+        <h2>Open the room controls</h2>
+        <p>Use <strong>All Lights</strong> for the room or scroll to a single lamp. Pick a swatch or choose <strong>Custom</strong> to mix your own color. Choosing a color turns on the selected lights right away.</p>
+      </div>
+      <div>
+        <h3>Start the local bridge</h3>
+        <p>After <a href="#setup">signing in</a>, run this command in the project folder. The bridge serves the web app and sends your changes to Oasis.</p>
+        <pre><code>python oasisd.py --host 127.0.0.1 --port 8765</code></pre>
+        <p>Open <a href="http://127.0.0.1:8765/" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8765/ ↗</a> on that computer. Leave the terminal running while you use the app. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop it.</p>
+        <h3>Install it for quicker access</h3>
+        <p>If your browser offers an install icon or an <strong>Install app</strong> menu item, use it on the local page to add Afterglow as a progressive web app (PWA). You can also bookmark the local address. Start the bridge again whenever you restart your computer.</p>
+        <details>
+          <summary>Why won’t the page open on my phone?</summary>
+          <p>The address points back to the device you’re using. The bridge has no sign-in screen of its own, so keep it private. For Android, <a href="./#install">install the standalone app</a> to control the lights without a computer.</p>
+        </details>
+        <details>
+          <summary>The page opens but my lights are missing</summary>
+          <p>Check that you signed in with the account you used to set up your lights. Stop the bridge, run the <a href="#cli">probe command</a> and check the list. If you need to switch accounts, sign in again before restarting the bridge.</p>
+        </details>
+      </div>
+    </section>
+    <section class="split" id="cli">
+      <div>
+        <p class="label">Python · Command line</p>
+        <h2>Control one bulb</h2>
+        <p>Once you’ve <a href="#setup">signed in</a>, these commands work without the bridge. Use them individually or in a script.</p>
+      </div>
+      <div>
+        <h3>Find your light</h3>
+        <p>List the bulbs on your account and check which ones are online. Keep the output private because it includes device IDs.</p>
+        <pre><code>python oasis_probe.py probe</code></pre>
+        <h3>Adjust power, brightness or warmth</h3>
+        <p>Replace <code>0</code> with the number in brackets next to your bulb, or use its name in quotes. Each command changes the light immediately.</p>
+        <pre><code>python oasis_probe.py set 0 Power true</code></pre>
+        <pre><code>python oasis_probe.py set 0 Brightness 75</code></pre>
+        <pre><code>python oasis_probe.py set 0 CCT 2400</code></pre>
+        <p>Use <code>false</code> to turn the bulb off. Brightness runs from 1 to 100%. Warmth (<code>CCT</code>) runs from 1000 to 4000 K. Lower numbers give a warmer light.</p>
+        <details>
+          <summary>How do I set RGB colors from Python?</summary>
+          <p>Start the <a href="#pwa">local bridge</a> first. The command line tool handles white light and power. For RGB, use the bridge’s local API. Save this example as <code>violet.py</code> and run it with Python. It turns on <strong>all lights</strong> and sets them to violet at 60% brightness.</p>
+          <pre><code>import json
+from urllib.request import Request, urlopen
+
+url = "http://127.0.0.1:8765/api/all/set"
+body = {"color": "#8b5cf6", "brightness": 60}
+request = Request(url, data=json.dumps(body).encode(),
+                  headers={"Content-Type": "application/json"})
+with urlopen(request, timeout=30) as response:
+    print(response.status)</code></pre>
+          <pre><code>python violet.py</code></pre>
+          <p>For one light, use <code>/api/light/&lt;id&gt;/set</code> with its ID from <code>/api/lights</code>. See the <a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/docs/API_AND_ARCHITECTURE.md">API guide</a> for the full list of requests.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer><span>Unofficial · Independent of Oasis and Mixtiles</span><a href="./">Afterglow home</a><a href="https://github.com/ljohn2/RGB-for-oasis">GitHub</a><a href="https://github.com/ljohn2/RGB-for-oasis/issues">Get help</a></footer>
+  <script src="computer.js?v=1"></script>
+</body>
+</html>

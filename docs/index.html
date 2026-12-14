@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Afterglow for Android | Unofficial RGB controller for Oasis lights</title>
-  <meta name="description" content="Download Afterglow, an unofficial Android app for Oasis lights. Set custom RGB colors on Oasis Ambient lamps, dim individual bulbs and schedule color changes.">
+  <title>Afterglow | Oasis lights on Android, the web and Python</title>
+  <meta name="description" content="Set custom RGB colors on Oasis Ambient lamps from Android or a local web app. Download Afterglow for Android or set up the Python tools on your computer.">
   <link rel="canonical" href="https://ljohn2.github.io/RGB-for-oasis/">
   <link rel="icon" href="soft-tilt.svg" type="image/svg+xml">
   <meta name="theme-color" content="#141214">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://ljohn2.github.io/RGB-for-oasis/">
-  <meta property="og:title" content="Afterglow · Unofficial Android RGB controller for Oasis lights">
-  <meta property="og:description" content="Pick a color, dim a single lamp or schedule the whole room. Download the free Android APK for Oasis Ambient lights.">
+  <meta property="og:title" content="Afterglow · Oasis lights on Android, the web and Python">
+  <meta property="og:description" content="Pick a color, dim a single lamp or schedule the whole room. Get the Android app or set up the web app and Python tools.">
   <meta property="og:image" content="https://ljohn2.github.io/RGB-for-oasis/images/afterglow.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Afterglow Android room dial and violet RGB picker">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="site.css?v=5">
+  <link rel="stylesheet" href="site.css?v=6">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -39,8 +39,8 @@
   <a class="skip" href="#main">Skip to content</a>
   <header>
     <a class="brand" href="./"><img src="soft-tilt.svg" width="40" height="40" alt="">Afterglow</a>
-    <nav aria-label="Main"><a href="#screens">Screenshots</a><a href="#install">Install</a><a href="#faq">FAQ</a>
-      <a href="https://github.com/ljohn2/RGB-for-oasis">GitHub <span aria-hidden="true">↗</span></a>
+    <nav aria-label="Main"><a href="#screens">Screenshots</a><a href="#install">Install</a>
+      <a href="#computer">Web &amp; Python</a><a href="#faq">FAQ</a>
     </nav>
   </header>
   <main id="main">
@@ -224,6 +224,23 @@
         <li><strong>Sign in with your existing Oasis account</strong> using email, Google or Apple. Afterglow connects to the Oasis cloud over Wi-Fi or mobile data.</li>
       </ol>
     </section>
+    <section id="computer" class="computer">
+      <div>
+        <p class="label">Web app &amp; Python</p>
+        <h2>Control the lights from your computer</h2>
+        <p>Pick a color for the whole room or dim just your desk lamp. The web app has eight RGB swatches, a custom color picker and nine warmth presets.</p>
+        <p>A small Python program runs on your computer and connects the web app to Oasis. You can also use the terminal to check your bulbs or adjust a single light.</p>
+        <div class="actions">
+          <a class="button" href="computer.html">Set up on a computer →</a>
+          <a href="computer.html#cli">Python commands</a>
+        </div>
+        <p class="small">Python 3.10+ · Windows, macOS and Linux · Internet required</p>
+      </div>
+      <figure>
+        <a href="images/web-app.png"><img loading="lazy" src="images/web-app.png" width="765" height="942" alt="Afterglow web app showing violet room controls and a separate desk lamp at 80% brightness"></a>
+        <figcaption>Web app preview with sample lights</figcaption>
+      </figure>
+    </section>
     <section id="faq" class="split">
       <div><p class="label">FAQ</p><h2>Before you start</h2></div>
       <div>
@@ -249,7 +266,7 @@
         <details><summary>Will my RGB schedules run if my phone is offline?</summary>
           <p>Yes. Each bulb stores up to ten RGB schedules and runs them even if your phone is off. You can repeat them on selected days or tap Run once for a single event. RGB colors change instantly. For a gradual fade, set a warmth schedule for a specific time, sunrise or sunset.</p></details>
         <details><summary>Can I control Oasis lights from a computer?</summary>
-          <p>Yes. Use the <a href="https://github.com/ljohn2/RGB-for-oasis#python-cli-and-local-bridge">Python CLI or local web app</a>. The Android app works on its own without a computer.</p></details>
+          <p>Yes. Use the <a href="computer.html">Python CLI or local web app</a>. The Android app works on its own without a computer.</p></details>
         <details><summary>Is this the official Oasis app?</summary>
           <p>No. Afterglow is an independent project. It is not affiliated with, sponsored by or endorsed by Oasis, Mixtiles Ltd., Mixtiles USA, Inc. or Mixtiles B.V. Oasis and HeyOasis identify compatible products and services. All trademarks belong to their respective owners. Review the <a href="https://github.com/ljohn2/RGB-for-oasis#disclaimer-liability-and-privacy">privacy notes</a> and source code before signing in.</p></details>
       </div>
@@ -259,7 +276,7 @@
     <button type="button" autofocus>Close <span aria-hidden="true">×</span></button>
     <img alt="">
   </dialog>
-  <footer><span>Afterglow · Unofficial</span><a href="https://github.com/ljohn2/RGB-for-oasis/issues">Questions and bugs</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/LICENSE">MIT license</a><a href="https://github.com/ljohn2/RGB-for-oasis#attributions">Credits</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/android/app/src/main/assets/THIRD_PARTY_NOTICES.txt">Third-party notices</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/NOTICE.md">Interoperability</a></footer>
-  <script src="preview.js?v=4"></script>
+  <footer><span>Afterglow · Unofficial</span><a href="https://github.com/ljohn2/RGB-for-oasis">GitHub</a><a href="https://github.com/ljohn2/RGB-for-oasis/issues">Questions and bugs</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/LICENSE">MIT license</a><a href="https://github.com/ljohn2/RGB-for-oasis#attributions">Credits</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/android/app/src/main/assets/THIRD_PARTY_NOTICES.txt">Third-party notices</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/NOTICE.md">Interoperability</a></footer>
+  <script src="preview.js?v=5"></script>
 </body>
 </html>
