@@ -116,7 +116,7 @@ Use the CLI to sign in, inspect RainMaker node metadata and parameters, or contr
 
 ## Installation and quick start
 
-Afterglow was previously called Oasis Lights. Install the updated APK over the previous version to keep your settings and saved colors.
+Install the updated APK over a previous version to keep your settings and saved colors.
 
 ### Android release APK
 
