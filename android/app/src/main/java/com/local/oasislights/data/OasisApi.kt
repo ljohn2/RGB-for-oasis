@@ -11,9 +11,19 @@ import java.net.URL
 
 class OasisApiException(val code: Int, message: String) : Exception(message)
 
+internal class SessionChangedException : IllegalStateException("Session changed")
+
+internal fun requireSession(expected: Long, actual: Long) {
+    if (expected != actual) throw SessionChangedException()
+}
+
 class OasisApi(private val store: TokenStore) {
 
-    suspend fun login(email: String, password: String): SavedTokens = withContext(Dispatchers.IO) {
+    private companion object {
+        val refreshLock = Any()
+    }
+
+    suspend fun login(email: String, password: String, session: Long = store.sessionGeneration()): SavedTokens = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("user_name", email.trim())
             .put("password", password)
@@ -32,15 +42,24 @@ class OasisApi(private val store: TokenStore) {
             refreshToken = refresh,
             obtainedAtMs = System.currentTimeMillis(),
         )
-        store.save(tokens)
+        store.save(tokens, session)
         tokens
     }
 
-    private fun refreshTokensSync(current: SavedTokens): SavedTokens {
+    private fun refreshTokensSync(current: SavedTokens, session: Long): SavedTokens = synchronized(refreshLock) {
+        val latest = store.load(session) ?: throw OasisApiException(401, "Not signed in")
+        if (latest != current) {
+            return latest
+        }
         val body = JSONObject()
             .put("user_name", current.username)
             .put("refreshtoken", current.refreshToken)
-        val resp = requestJson("POST", "${OasisConstants.API_BASE}/login2", body = body.toString())
+        val resp = try {
+            requestJson("POST", "${OasisConstants.API_BASE}/login2", body = body.toString())
+        } catch (e: OasisApiException) {
+            if (e.code == 401 || e.code == 403) throw OasisApiException(401, "Session expired")
+            throw e
+        }
         val obj = JSONObject(resp)
         val access = obj.optString("accesstoken", obj.optString("access_token", ""))
         val id = obj.optString("idtoken", obj.optString("id_token", current.idToken))
@@ -54,32 +73,35 @@ class OasisApi(private val store: TokenStore) {
             refreshToken = refresh,
             obtainedAtMs = System.currentTimeMillis(),
         )
-        store.save(updated, replacing = current)
+        store.save(updated, session, replacing = current)
         return updated
     }
 
-    private fun authedRequestSync(method: String, path: String, body: String? = null): String {
-        var tokens = store.load() ?: throw OasisApiException(401, "Not signed in")
+    private fun authedRequestSync(session: Long, method: String, path: String, body: String? = null): String {
+        var tokens = store.load(session) ?: throw OasisApiException(401, "Not signed in")
         if (System.currentTimeMillis() - tokens.obtainedAtMs > 50 * 60 * 1000L) {
-            tokens = refreshTokensSync(tokens)
+            tokens = refreshTokensSync(tokens, session)
         }
         val url = "${OasisConstants.API_BASE}$path"
+        fun send(): String {
+            requireSession(session, store.sessionGeneration())
+            return requestJson(method, url, auth = tokens.accessToken, body = body)
+        }
         return try {
-            requestJson(method, url, auth = tokens.accessToken, body = body)
+            send()
         } catch (e: OasisApiException) {
             if (e.code == 401 || e.code == 403) {
-                tokens = refreshTokensSync(tokens)
-                requestJson(method, url, auth = tokens.accessToken, body = body)
+                tokens = refreshTokensSync(tokens, session)
+                send()
             } else {
                 throw e
             }
         }
     }
 
-    suspend fun getLights(): Pair<List<OasisLight>, Long> = withContext(Dispatchers.IO) {
+    suspend fun getLights(session: Long = store.sessionGeneration()): Pair<List<OasisLight>, Long> = withContext(Dispatchers.IO) {
         val t0 = System.currentTimeMillis()
-        val session = store.sessionGeneration()
-        val raw = authedRequestSync("GET", "/user/nodes?node_details=true")
+        val raw = authedRequestSync(session, "GET", "/user/nodes?node_details=true")
         val rtt = System.currentTimeMillis() - t0
         val root = JSONObject(raw)
         val details = root.optJSONArray("node_details") ?: JSONArray()
@@ -137,33 +159,17 @@ class OasisApi(private val store: TokenStore) {
         out to rtt
     }
 
-    suspend fun putParams(entries: List<Pair<String, JSONObject>>): Long = withContext(Dispatchers.IO) {
+    suspend fun putParams(
+        entries: List<Pair<String, JSONObject>>,
+        session: Long = store.sessionGeneration(),
+    ): Long = withContext(Dispatchers.IO) {
         val arr = JSONArray()
         for ((nodeId, payload) in entries) {
             arr.put(JSONObject().put("node_id", nodeId).put("payload", payload))
         }
         val t0 = System.currentTimeMillis()
-        authedRequestSync("PUT", "/user/nodes/params", body = arr.toString())
+        authedRequestSync(session, "PUT", "/user/nodes/params", body = arr.toString())
         System.currentTimeMillis() - t0
-    }
-
-    fun putParamsSync(entries: List<Pair<String, JSONObject>>) {
-        val arr = JSONArray()
-        for ((nodeId, payload) in entries) {
-            arr.put(JSONObject().put("node_id", nodeId).put("payload", payload))
-        }
-        authedRequestSync("PUT", "/user/nodes/params", body = arr.toString())
-    }
-
-    private fun rmDaysToSunMask(rmMask: Int): Int {
-        // RainMaker: bit 0=Mon..bit 5=Sat, bit 6=Sun -> UI: bit 0=Sun, bit 1=Mon..bit 6=Sat
-        if (rmMask == 0 || rmMask == 127) return 127
-        var sun = 0
-        if ((rmMask and (1 shl 6)) != 0) sun = sun or 1
-        for (i in 0..5) {
-            if ((rmMask and (1 shl i)) != 0) sun = sun or (1 shl (i + 1))
-        }
-        return sun
     }
 
     private fun parseColorSchedules(arr: JSONArray?): List<OasisColorSchedule> {
@@ -197,7 +203,7 @@ class OasisApi(private val store: TokenStore) {
                     id = id,
                     enabled = o.optBoolean("enabled", true),
                     minutes = mins.coerceIn(0, 1439),
-                    daysOfWeek = rmDaysToSunMask(rmDays),
+                    daysOfWeek = OasisConstants.rmDaysToSunMask(rmDays),
                     colorRgb = rgb,
                     brightness = pct,
                 )
@@ -264,7 +270,7 @@ class OasisApi(private val store: TokenStore) {
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
             }
             val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.use { BufferedReader(InputStreamReader(it)).readText() } ?: ""
             if (code !in 200..299) {
                 val msg = try {

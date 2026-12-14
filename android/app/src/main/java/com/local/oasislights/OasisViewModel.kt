@@ -6,12 +6,17 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.local.oasislights.data.OasisApi
 import com.local.oasislights.data.OasisApiException
+import com.local.oasislights.data.SessionChangedException
 import com.local.oasislights.data.OasisAutomation
 import com.local.oasislights.data.OasisColorSchedule
 import com.local.oasislights.data.OasisConstants
 import com.local.oasislights.data.OasisLight
 import com.local.oasislights.data.TokenStore
+import com.local.oasislights.widget.OasisWidgetProvider
 import kotlinx.coroutines.CancellationException
+import com.local.oasislights.data.RgbReading
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +33,7 @@ private const val CONNECTION_GRACE_MS = 3_000L
 
 data class OasisUiState(
     val signedIn: Boolean = false,
+    val restoring: Boolean = false,
     val username: String = "",
     val lights: List<OasisLight> = emptyList(),
     val automations: List<OasisAutomation> = emptyList(),
@@ -54,12 +60,12 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
     private val store = TokenStore(app)
     private val api = OasisApi(store)
 
-    private val _state = MutableStateFlow(OasisUiState())
+    private val _state = MutableStateFlow(OasisUiState(restoring = true))
     val state: StateFlow<OasisUiState> = _state.asStateFlow()
 
     private var rawLights: List<OasisLight> = emptyList()
     private val pending = mutableMapOf<String, OptimisticEntry>()
-    private val activeColors = mutableMapOf<String, Int>()
+    private val activeColors = mutableMapOf<String, RgbReading>()
     private var pendingAutomations: List<OasisAutomation>? = null
     private var pendingAutomationsUntilMs: Long = 0L
     private var pendingPaused: Boolean? = null
@@ -72,12 +78,21 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
     private var refreshJob: Job? = null
 
     init {
-        val savedColors = store.loadSavedColors()
-        val saved = store.load()
-        if (saved != null) {
-            _state.update { it.copy(signedIn = true, username = saved.username, savedColors = savedColors, loading = true) }
-        } else {
-            _state.update { it.copy(savedColors = savedColors) }
+        viewModelScope.launch {
+            val colors = store.loadSavedColors()
+            val saved = try {
+                withContext(Dispatchers.IO) { store.load() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.value = OasisUiState(savedColors = colors, error = "Please sign in again to restore your session.")
+                return@launch
+            }
+            _state.value = OasisUiState(
+                signedIn = saved != null, username = saved?.username.orEmpty(),
+                savedColors = colors, loading = saved != null,
+            )
+            if (screenStarted && saved != null) startPolling()
         }
     }
 
@@ -116,6 +131,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val tokens = api.login(email, password)
                 _state.update { it.copy(signedIn = true, username = tokens.username, loading = true) }
+                OasisWidgetProvider.updateAll(getApplication(), "Ready")
                 if (screenStarted) startPolling()
             } catch (e: CancellationException) {
                 throw e
@@ -137,7 +153,15 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         rawLights = emptyList()
         pending.clear()
         activeColors.clear()
+        OasisWidgetProvider.updateAll(getApplication(), "Sign in in app")
         _state.value = OasisUiState(savedColors = store.loadSavedColors())
+    }
+
+    private fun handleExpiredSession(error: Exception): Boolean {
+        if (error !is OasisApiException || error.code != 401) return false
+        signOut()
+        _state.update { it.copy(error = "Your session expired. Please sign in again.") }
+        return true
     }
 
     fun onScreenStarted() {
@@ -219,8 +243,11 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: SessionChangedException) {
+                return@launch
             } catch (e: Exception) {
                 if (!isActive) return@launch
+                if (handleExpiredSession(e)) return@launch
                 _state.update {
                     if (e.isTransient()) {
                         it.copy(loading = false, connectionWarning = "Can't reach Oasis. Retrying automatically.")
@@ -234,7 +261,13 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun reconcilePending(cloud: List<OasisLight>) {
         val now = System.currentTimeMillis()
+        activeColors.keys.retainAll(cloud.map { it.id }.toSet())
         for (l in cloud) {
+            val pendingPower = pending[l.id]?.let { it.power == true && now < it.expiresAtMs } == true
+            activeColors[l.id]?.let { reading ->
+                if (!reading.matches(l, pendingPower)) activeColors.remove(l.id)
+                else if (reading.cloudLevel != l.brightness) activeColors[l.id] = reading.copy(cloudLevel = l.brightness)
+            }
             val p = pending[l.id] ?: continue
             val expired = now >= p.expiresAtMs
             val matches = (p.power == null || p.power == l.power) &&
@@ -254,11 +287,13 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
             val color = when {
                 p?.clearColor == true -> null
                 p?.colorRgb != null -> p.colorRgb
-                else -> activeColors[l.id]
+                else -> activeColors[l.id]?.rgb
             }
+            val effectiveBrightness = p?.brightness
+                ?: if (color != null) activeColors[l.id]?.level ?: l.brightness else l.brightness
             l.copy(
                 power = p?.power ?: l.power,
-                brightness = p?.brightness ?: l.brightness,
+                brightness = effectiveBrightness,
                 kelvin = p?.kelvin ?: l.kelvin,
                 colorRgb = color,
                 syncing = p != null,
@@ -298,13 +333,14 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         colorRgb: Int? = null,
     ): JSONObject {
         val dev = JSONObject()
-        val effectiveColor = colorRgb ?: if (kelvin == null && power != false) activeColors[light.id] else null
+        val effectiveColor = colorRgb ?: if (kelvin == null && power != false) activeColors[light.id]?.rgb else null
         val isColorWrite = colorRgb != null || (effectiveColor != null && brightness != null && kelvin == null)
 
         if (isColorWrite && effectiveColor != null) {
-            val b = brightness ?: light.brightness
+            val rawPower = rawLights.firstOrNull { it.id == light.id }?.power ?: light.power
+            val b = brightness ?: activeColors[light.id]?.level ?: light.brightness
             val (r, g, bl) = OasisConstants.rgbToPwm(effectiveColor, b)
-            if (!light.power) dev.put(light.keyPower, true)
+            if (power == true || !rawPower) dev.put(light.keyPower, true)
             dev.put(
                 "Light Set",
                 JSONObject()
@@ -337,14 +373,36 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 block()
                 // A rejected color must never be reused by a later brightness command.
+                var lightsDirty = false
                 for ((id, change) in changes) {
-                    if (operation == "c") change.colorRgb?.let { activeColors[id] = it }
-                    if (operation == "k" || (operation == "power" && change.power == false)) activeColors.remove(id)
+                    if (operation == "k" || (operation == "power" && change.power == false)) {
+                        activeColors.remove(id)
+                        continue
+                    }
+                    val previous = activeColors[id]
+                    val rgb = when (operation) {
+                        "c" -> change.colorRgb
+                        "b" -> previous?.rgb
+                        else -> null
+                    } ?: continue
+                    val raw = rawLights.firstOrNull { it.id == id } ?: continue
+                    val level = change.brightness ?: previous?.level ?: raw.brightness
+                    activeColors[id] = RgbReading(rgb, level, raw.brightness, raw.kelvin)
+                    if (pending[id] === change) {
+                        if (raw.power) pending.remove(id)
+                        else pending[id] = OptimisticEntry(power = true, expiresAtMs = change.expiresAtMs)
+                        lightsDirty = true
+                    }
+                }
+                if (lightsDirty) {
+                    _state.update { it.copy(lights = mergedLights()) }
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: SessionChangedException) {
+                return@launch
             } catch (e: Exception) {
-                if (!isActive) return@launch
+                if (!isActive || handleExpiredSession(e)) return@launch
                 for ((id, change) in changes) {
                     if (pending[id] === change) pending.remove(id)
                 }
@@ -522,17 +580,6 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
 
     // -- RainMaker RGB color schedules (Schedule.Schedules) -------------
 
-    private fun sunMaskToRmDays(sunMask: Int): Int {
-        // UI: bit 0=Sun, bit 1=Mon..bit 6=Sat -> RainMaker: bit 0=Mon..bit 5=Sat, bit 6=Sun
-        if (sunMask == 127) return 127
-        var rm = 0
-        if ((sunMask and 1) != 0) rm = rm or (1 shl 6)
-        for (i in 1..6) {
-            if ((sunMask and (1 shl i)) != 0) rm = rm or (1 shl (i - 1))
-        }
-        return rm
-    }
-
     private fun buildRmScheduleJson(item: OasisColorSchedule, operation: String, deviceName: String): JSONObject {
         val (r, g, b) = OasisConstants.rgbToPwm(item.colorRgb, item.brightness)
         val lightSet = JSONObject()
@@ -549,7 +596,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         )
         val trigger = JSONObject()
             .put("m", item.minutes.coerceIn(0, 1439))
-            .put("d", sunMaskToRmDays(item.daysOfWeek))
+            .put("d", OasisConstants.sunMaskToRmDays(item.daysOfWeek))
         return JSONObject()
             .put("id", item.id)
             .put("name", "Color ${OasisConstants.formatHex(item.colorRgb)} · ${item.brightness}%")

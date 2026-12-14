@@ -1,5 +1,6 @@
 package com.local.oasislights.data
 
+import java.util.Locale
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -99,5 +100,44 @@ object OasisConstants {
         return Triple(ch(r, GAIN_R), ch(g, GAIN_G), ch(b, GAIN_B))
     }
 
-    fun formatHex(rgb: Int): String = String.format("#%06X", rgb and 0xFFFFFF)
+    fun formatHex(rgb: Int): String = String.format(Locale.US, "#%06X", rgb and 0xFFFFFF)
+
+    // RainMaker: bit 0=Mon..bit 5=Sat, bit 6=Sun -> UI: bit 0=Sun, bit 1=Mon..bit 6=Sat.
+    // Preserves 0 (one-shot schedule) instead of coercing to daily (127).
+    fun rmDaysToSunMask(rmMask: Int): Int {
+        if (rmMask == 0) return 0
+        if (rmMask == 127) return 127
+        var sun = 0
+        if ((rmMask and (1 shl 6)) != 0) sun = sun or 1
+        for (i in 0..5) {
+            if ((rmMask and (1 shl i)) != 0) sun = sun or (1 shl (i + 1))
+        }
+        return sun
+    }
+
+    // UI: bit 0=Sun, bit 1=Mon..bit 6=Sat -> RainMaker: bit 0=Mon..bit 5=Sat, bit 6=Sun.
+    fun sunMaskToRmDays(sunMask: Int): Int {
+        if (sunMask == 0) return 0
+        if (sunMask == 127) return 127
+        var rm = 0
+        if ((sunMask and 1) != 0) rm = rm or (1 shl 6)
+        for (i in 1..6) {
+            if ((sunMask and (1 shl i)) != 0) rm = rm or (1 shl (i - 1))
+        }
+        return rm
+    }
+}
+
+// Light Set has no reliable RGB echo. Retain the local level only while the
+// cloud still reports the same white-light settings as at acknowledgement.
+internal data class RgbReading(val rgb: Int, val level: Int, val cloudLevel: Int, val cloudKelvin: Int) {
+    fun matches(light: OasisLight, awaitingPower: Boolean): Boolean =
+        (light.power || awaitingPower) && light.kelvin == cloudKelvin &&
+            (light.brightness == cloudLevel || light.brightness == level)
+}
+
+internal fun occursOnOffset(days: Int, minutes: Int, nowMinutes: Int, today: Int, offset: Int): Boolean {
+    if (days == 0) return offset == (if (minutes > nowMinutes) 0 else 1)
+    val bit = 1 shl ((today + offset) % 7)
+    return days and bit != 0 && (offset > 0 || minutes > nowMinutes)
 }

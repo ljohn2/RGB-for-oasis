@@ -22,9 +22,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.*
 
+// At the sides of the arc, vertical motion is ambiguous. Only the handle
+// owns vertical drags. Elsewhere the page keeps its normal scroll gesture.
+internal fun followsDial(x: Float, y: Float, dx: Float, dy: Float, onHandle: Boolean): Boolean {
+    if (!onHandle && abs(dy) >= abs(dx)) return false
+    return abs(x * dy - y * dx) > abs(x * dx + y * dy)
+}
+
 @Composable
 internal fun RoomDial(value: Int, scope: String, tint: Color, onChange: (Int) -> Unit) {
     val latest by rememberUpdatedState(onChange)
+    val currentValue by rememberUpdatedState(value)
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         if (LocalDensity.current.fontScale > 1.25f || maxWidth < 264.dp) {
             Column {
@@ -50,19 +58,52 @@ internal fun RoomDial(value: Int, scope: String, tint: Color, onChange: (Int) ->
                     }
                 }
                 .pointerInput(radiusDp) {
+                    val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
-                        val down = awaitFirstDown()
+                        val down = awaitFirstDown(requireUnconsumed = false)
                         val origin = Offset(size.width / 2f, centerY.toPx())
-                        val relative = down.position - origin
-                        if (abs(relative.getDistance() - radiusDp.toPx()) > 25.dp.toPx()) return@awaitEachGesture
+                        val radius = radiusDp.toPx()
+                        val hitBand = 25.dp.toPx()
+                        if (abs((down.position - origin).getDistance() - radius) > hitBand) return@awaitEachGesture
                         fun angle(point: Offset): Float {
                             val d = point - origin
                             return (atan2(d.y, d.x) * 180f / PI.toFloat() + 220f) % 360f
                         }
-                        var previous = angle(down.position)
-                        if (previous > 260f) return@awaitEachGesture
-                        down.consume()
-                        latest((1 + previous * 99 / 260).roundToInt())
+                        val startAngle = angle(down.position)
+                        if (startAngle > 260f) return@awaitEachGesture
+
+                        // Wait for tap-up or a ring-following drag past touchSlop so vertical
+                        // scrolling starting on the dial is not hijacked.
+                        val handleAngle = 260f * (currentValue - 1) / 99f
+                        val onHandle = abs(startAngle - handleAngle) * PI / 180 * radius <= 24.dp.toPx()
+                        var previous = startAngle
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                            if (change.isConsumed) return@awaitEachGesture
+                            if (!change.pressed) {
+                                change.consume()
+                                latest((1 + startAngle * 99 / 260).roundToInt())
+                                return@awaitEachGesture
+                            }
+                            if ((change.position - down.position).getDistance() >= slop) {
+                                // Yield to vertical scroll if finger moved off the dial ring.
+                                if (abs((change.position - origin).getDistance() - radius) > hitBand + 8.dp.toPx()) {
+                                    return@awaitEachGesture
+                                }
+                                val start = down.position - origin
+                                val delta = change.position - down.position
+                                if (!followsDial(start.x, start.y, delta.x, delta.y, onHandle)) return@awaitEachGesture
+                                change.consume()
+                                val current = angle(change.position)
+                                if (abs(current - previous) < 90f) {
+                                    previous = current.coerceAtMost(260f)
+                                }
+                                latest((1 + previous * 99 / 260).roundToInt())
+                                break
+                            }
+                        }
+
                         drag(down.id) { change ->
                             change.consume()
                             val angle = angle(change.position)

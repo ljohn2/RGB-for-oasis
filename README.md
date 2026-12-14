@@ -22,7 +22,7 @@ Open **Color** for a room or a single bulb. Use the hue and saturation sliders t
 
 Tap **Save color** to keep a swatch and its hex code in both the picker and the color schedule editor. If you remove one by mistake, tap **Undo**.
 
-Each bulb can store up to 10 schedules for color and brightness. Choose a time and the days you want it to repeat. ESP RainMaker stores these schedules on the bulb through `esp.service.schedule` (`Schedule.Schedules`), so they run even when your phone is offline.
+Each bulb can store up to 10 schedules for color and brightness. Choose a time and the days you want it to repeat. In Android v1.2.1, tap **Run once** for a single event. ESP RainMaker stores these schedules on the bulb through `esp.service.schedule` (`Schedule.Schedules`), so they run even when your phone is offline.
 
 ### How the app matches the color you picked
 
@@ -164,7 +164,7 @@ Use Python 3.10 or newer. Both tools use the standard library, so you can skip `
 │   │   ├── MainActivity.kt
 │   │   ├── OasisViewModel.kt
 │   │   ├── data/             # OasisApi, OasisModels (RGB PWM calibration), TokenStore
-│   │   ├── ui/               # OasisScreen (RGB preview, hex, presets), SchedulesSection
+│   │   ├── ui/               # Afterglow (dial), OasisScreen (RGB picker), SchedulesSection
 │   │   └── widget/           # OasisWidgetProvider (Android home screen widget)
 │   └── gradlew / gradlew.bat # Gradle 9.6.0 wrapper
 ├── docs/                     # Protocol, API, architecture, and build documentation
@@ -177,7 +177,7 @@ Use Python 3.10 or newer. Both tools use the standard library, so you can skip `
 
 ## Attributions
 
-[Third-party notices and license texts](android/app/src/main/assets/THIRD_PARTY_NOTICES.txt) are also available in the app under **About Afterglow → Third-party notices**.
+[Third-party notices and license texts](android/app/src/main/assets/THIRD_PARTY_NOTICES.txt) are also available in the app under **More → About Afterglow → Third-party notices**.
 
 Afterglow draws on reverse engineering and protocol documentation from two open-source projects.
 
@@ -192,7 +192,7 @@ Afterglow is an independent project. It is not affiliated with, sponsored by or 
 
 Use Afterglow only with accounts and lights you own or have permission to control. Its unofficial interfaces may change or stop working. To the extent permitted by law, the developer disclaims liability for hardware damage, account restrictions or loss of service. Review the [Oasis terms of service](https://heyoasis.com/en/terms). Afterglow’s MIT license covers the project’s own software. It does not grant rights to third-party brands, firmware, hardware designs or services.
 
-When you sign in on Android, Afterglow sends your email and password directly to the Oasis cloud. It saves your email, session tokens and cached bulb details in private app storage on your phone. Afterglow sends an access token to Oasis with each device request and a refresh token when it needs to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
+When you sign in on Android, Afterglow sends your email and password directly to the Oasis cloud. It saves your email, session tokens and cached bulb details in private app storage on your phone. Starting with v1.2.1, Afterglow encrypts the tokens using Android Keystore. Afterglow sends an access token to Oasis with each device request and a refresh token when it needs to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
 
 On a computer, you can sign in through the Python CLI with a password or use OAuth in your browser. The CLI and bridge share a local `tokens.json` file and send tokens to the Oasis services to authorize requests and renew sessions. The CLI can also write sign-in state and device details to `pkce.json`, `nodes_raw.json` and `nodes.json`. Keep those files private. Signing out on Android does not clear them.
 

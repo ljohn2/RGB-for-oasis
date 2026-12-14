@@ -8,7 +8,7 @@ Use Afterglow for personal lighting control with accounts and lights you own or 
 
 Afterglow uses undocumented interfaces that may change or stop working. The [protocol notes](docs/RGB_PROTOCOL.md) describe behavior observed on tested hardware. They are not an official specification or a guarantee that another bulb or firmware version will behave the same way.
 
-The Android interface offers power, brightness, warmth, RGB and scheduling controls. The Python CLI also accepts named device parameters beyond those controls. A parameter the CLI accepts may be unsupported or unsafe for your bulb. Avoid unverified writes.
+The Android interface offers power, brightness, warmth, RGB and scheduling controls. The Python CLI’s `set` command accepts only `Power` (true or false), `Brightness` (1–100) and `CCT` (1000–4000 K).
 
 ## Permissions and ownership
 

@@ -3,7 +3,7 @@
 #   auth-url
 #   exchange <redirect_url_or_file>
 #   probe
-#   set <index|name|node_id> <Power|Brightness|CCT|param> <value>
+#   set <index|name|node_id> <Power|Brightness|CCT> <value>
 import base64
 import getpass
 import hashlib
@@ -326,7 +326,36 @@ def _parse_val(val):
         return val
 
 
+ALLOWED_SET_PARAMS = {
+    "power": "Power",
+    "brightness": "Brightness",
+    "cct": "CCT",
+}
+
+
+def parse_lighting_param(name, val):
+    """Validate and parse a supported lighting parameter for the `set` subcommand."""
+    key = (name or "").strip().lower()
+    if key not in ALLOWED_SET_PARAMS:
+        allowed = ", ".join(ALLOWED_SET_PARAMS.values())
+        raise ValueError(
+            f"Unsupported parameter {name!r}. Allowed lighting parameters: {allowed}"
+        )
+    parsed = _parse_val(val)
+    if key == "power":
+        if not isinstance(parsed, bool):
+            raise ValueError(f"Power requires 'true' or 'false', got {val!r}")
+    elif key == "brightness":
+        if isinstance(parsed, bool) or not isinstance(parsed, int) or not 1 <= parsed <= 100:
+            raise ValueError(f"Brightness requires an integer from 1 to 100, got {val!r}")
+    elif key == "cct":
+        if isinstance(parsed, bool) or not isinstance(parsed, int) or not 1000 <= parsed <= 4000:
+            raise ValueError(f"CCT requires an integer from 1000 to 4000, got {val!r}")
+    return ALLOWED_SET_PARAMS[key], parsed
+
+
 def set_param(which, name, val):
+    canonical_name, parsed = parse_lighting_param(name, val)
     td = tokens()
     tok = td.get(td.get("token_field", "access_token")) or td.get("access_token") or td.get("id_token")
     ns = fetch_nodes(tok)
@@ -348,13 +377,12 @@ def set_param(which, name, val):
         if n is None:
             raise RuntimeError(f"Node not found: {which}")
 
-    dev_name, param_name = resolve(n, name)
+    dev_name, param_name = resolve(n, canonical_name)
     if not dev_name or not param_name:
         raise RuntimeError(
-            f"Could not resolve param {name!r} for node {node_label(n)} ({node_id(n)})"
+            f"Could not resolve param {canonical_name!r} for node {node_label(n)} ({node_id(n)})"
         )
 
-    parsed = _parse_val(val)
     body = [{"node_id": node_id(n), "payload": {dev_name: {param_name: parsed}}}]
     t0 = time.time()
     r = api_put("/user/nodes/params", tok, body)
@@ -367,7 +395,7 @@ def set_param(which, name, val):
 def main():
     if len(sys.argv) < 2:
         print(
-            "Usage: oasis_probe.py <login <email> | auth-url | exchange <url_or_file> | probe | set <idx|name> <param> <val>>"
+            "Usage: oasis_probe.py <login <email> | auth-url | exchange <url_or_file> | probe | set <idx|name> <Power|Brightness|CCT> <val>>"
         )
         sys.exit(2)
     cmd = sys.argv[1]

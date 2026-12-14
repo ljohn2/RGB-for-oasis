@@ -161,7 +161,11 @@ fun OasisRoot(vm: OasisViewModel) {
         onSurfaceVariant = TextSub, error = ErrorCoral, outline = TextSub,
     )) {
     Surface(modifier = Modifier.fillMaxSize(), color = BgOled) {
-        if (!ui.signedIn) {
+        if (ui.restoring) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.CircularProgressIndicator(color = WarmGold)
+            }
+        } else if (!ui.signedIn) {
             LoginScreen(ui = ui, onLogin = vm::login)
         } else {
             DashboardScreen(vm = vm, ui = ui)

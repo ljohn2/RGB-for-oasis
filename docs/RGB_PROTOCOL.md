@@ -127,4 +127,6 @@ Note that Oasis Warmth `Automations` and RainMaker `Schedule.Schedules` use **di
 | Bit 6 (`64`) | Saturday | Sunday |
 | `127` | Every day | Every day |
 
-The Android app handles conversion transparently in `OasisViewModel.sunMaskToRmDays` and `OasisApi.rmDaysToSunMask`, and encodes the human-readable hex color and brightness percentage in the schedule `name` (e.g., `Color #2563EB · 80%`) so the exact uncalibrated picker color round-trips cleanly on reload.
+For RGB schedules, [RainMaker](https://docs.rainmaker.espressif.com/docs/product_overview/features/scheduling/) uses `d = 0` for a one-time event and `d = 127` for daily repeats. The Android editor offers **Run once** for RGB schedules only.
+
+The Android app converts the masks with `OasisConstants.sunMaskToRmDays` and `OasisConstants.rmDaysToSunMask`. It encodes the human-readable hex color and brightness percentage in the schedule `name` (e.g., `Color #2563EB · 80%`) so the exact uncalibrated picker color round-trips cleanly on reload.

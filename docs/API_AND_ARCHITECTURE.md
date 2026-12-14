@@ -34,6 +34,10 @@ POST /v1/login2
 ```
 Android sends the access token in the `Authorization` header for device requests. It sends the username and refresh token to the sign-in endpoint to renew the session. It refreshes tokens older than 50 minutes and retries once after a `401` or `403` response.
 
+Starting with v1.2.1, Android encrypts session tokens with AES-GCM using a key held by Android Keystore. The app migrates older plaintext tokens when it reads them. If it cannot protect or read a saved session, it asks you to sign in again. Saved colors are stored separately.
+
+Concurrent requests share a token refresh. Signing out or signing in starts a new session, so a request from a previous session cannot retry with credentials from the new one. If the refresh endpoint rejects the session or a retry returns HTTP 401, the app returns to sign-in.
+
 The Python CLI and bridge read and update a shared local token file. Depending on the sign-in flow and the API response, the Python tools can use an access or ID token for device requests. Password sessions use the refresh flow above. OAuth sessions use the Oasis Cognito token endpoint. The web app sends commands to the local bridge, which makes the cloud requests.
 
 ---
@@ -76,10 +80,14 @@ Multiple bulbs can be updated atomically in a single HTTP request by passing one
 ### Optimistic UI Reconciliation
 ESP RainMaker acknowledges `PUT /user/nodes/params` quickly (~180 ms), but the updated device shadow often takes **~15–20 seconds** to echo back on `GET /user/nodes?node_details=true`.
 
+The Android app refreshes on return to the foreground and every ten seconds while visible. It pauses polling in the background. If an automatic request fails quickly with a connection or server error, the app retries once three seconds after the first attempt began.
+
 To prevent sliders and toggles from snapping back to stale values during polling:
+
 - Both `OasisViewModel` (Android) and `OasisBridge` (`oasisd.py`) maintain a per-bulb optimistic cache with a **35-second TTL**.
-- Optimistic overrides clear early as soon as the cloud response matches the written values, or expire after 35 seconds.
-- Brightness and warmth slider changes are debounced before the app sends them. Hue and saturation changes stay in the picker until you tap Apply color.
+- Pending changes clear when the cloud reports the expected values or after 35 seconds. Android clears the RGB adjustment on acknowledgment and tracks any remaining power change separately.
+- The cloud may omit the active RGB value. Android remembers the last acknowledged color and level until it sees a conflicting brightness, temperature or power state. A change from another controller that leaves all three values unchanged can go undetected.
+- Brightness and warmth slider changes are debounced before the app sends them. Hue and saturation changes stay in the picker until you tap **Apply**.
 
 ---
 

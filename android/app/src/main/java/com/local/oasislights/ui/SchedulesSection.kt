@@ -1,5 +1,6 @@
 package com.local.oasislights.ui
 
+import com.local.oasislights.data.occursOnOffset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -97,9 +98,9 @@ private fun formatStartTime(st: AutomationStartTime): String {
     }
 }
 
-private fun formatDays(mask: Int): String {
+private fun formatDays(mask: Int, allowOnce: Boolean = false): String {
     if (mask == 127) return "Every day"
-    if (mask == 0) return "No days"
+    if (mask == 0) return if (allowOnce) "Once" else "No days"
     if (mask == 0b0111110) return "Weekdays"
     if (mask == 0b1000001) return "Weekends"
     return (0..6).filter { (mask and (1 shl it)) != 0 }.joinToString(", ") { DAY_LABELS[it] }
@@ -351,7 +352,7 @@ fun SchedulesContent(
                             fontSize = 12.sp,
                         )
                         Text(
-                            formatDays(cs.daysOfWeek),
+                            formatDays(cs.daysOfWeek, allowOnce = true),
                             color = TextSub,
                             fontSize = 11.sp,
                         )
@@ -498,14 +499,14 @@ private fun ColorScheduleEditorSheet(
                     val time = formatStartTime(AutomationStartTime("fixed", initial.minutes))
                     DeleteScheduleButton(
                         "color",
-                        "$time · ${formatDays(initial.daysOfWeek)}\n${OasisConstants.formatHex(initial.colorRgb)} · ${initial.brightness}%",
+                        "$time · ${formatDays(initial.daysOfWeek, allowOnce = true)}\n${OasisConstants.formatHex(initial.colorRgb)} · ${initial.brightness}%",
                         onDelete,
                     )
                 }
             }
 
             ScheduleTimeControls(minutes) { minutes = it }
-            RepeatDays(daysMask) { daysMask = it }
+            RepeatDays(daysMask, allowOnce = true) { daysMask = it }
 
             // Color selection (Saved Colors + Built-in Swatches + Hex)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -775,9 +776,18 @@ private fun ScheduleTimeControls(minutes: Int, onChange: (Int) -> Unit) {
 }
 
 @Composable
-private fun RepeatDays(daysMask: Int, onChange: (Int) -> Unit) {
+private fun RepeatDays(daysMask: Int, allowOnce: Boolean = false, onChange: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ControlLabel("Repeat", formatDays(daysMask))
+        if (allowOnce) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { ControlLabel("Repeat", formatDays(daysMask, true)) }
+                TextButton(onClick = { onChange(if (daysMask == 0) 127 else 0) }) {
+                    Text(if (daysMask == 0) "Every day" else "Run once", color = WarmGold)
+                }
+            }
+        } else {
+            ControlLabel("Repeat", formatDays(daysMask))
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             DAY_LABELS.forEachIndexed { index, day ->
                 val mask = 1 shl index
@@ -791,7 +801,7 @@ private fun RepeatDays(daysMask: Int, onChange: (Int) -> Unit) {
                         .semantics { contentDescription = FULL_DAY_NAMES[index] }
                         .selectable(selected = active, role = Role.Checkbox) {
                             val updated = daysMask xor mask
-                            if (updated != 0) onChange(updated)
+                            if (allowOnce || updated != 0) onChange(updated)
                         },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -839,8 +849,7 @@ private fun ScheduleHighlight(warmth: List<OasisAutomation>, colors: List<OasisC
             Color(0xFF000000.toInt() or it.colorRgb))
     }
     val next = (0..7).firstNotNullOfOrNull { offset ->
-        val bit = 1 shl ((now.dayOfWeek.value + offset) % 7)
-        events.filter { it.days and bit != 0 && (offset > 0 || it.minutes > now.hour * 60 + now.minute) }
+        events.filter { occursOnOffset(it.days, it.minutes, now.hour * 60 + now.minute, now.dayOfWeek.value, offset) }
             .minByOrNull { it.minutes }?.let { offset to it }
     }
     // The cloud resolves sunrise/sunset. Never guess their order relative to local clock times.
