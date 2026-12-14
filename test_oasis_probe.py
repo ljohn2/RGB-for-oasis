@@ -41,6 +41,12 @@ class OasisProbeSetGuardrailTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 oasis_probe.parse_lighting_param(name, val)
 
+    def test_oauth_scope_includes_rainmaker_admin_scope(self):
+        scopes = set(oasis_probe.SCOPE.split())
+        self.assertTrue(
+            {"openid", "email", "profile", "aws.cognito.signin.user.admin"}.issubset(scopes)
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
