@@ -241,9 +241,9 @@ class OasisBridge:
             )
         if not oasis_probe._extract_access_token(resp):
             raise RuntimeError("Token refresh did not return an access token")
-        refreshed = oasis_probe._normalize_tokens(resp, self._tokens)
-        oasis_probe.commit_session(self._token_file, self._tokens, refreshed)
-        self._tokens = refreshed
+        self._tokens = oasis_probe.commit_session(
+            self._token_file, self._tokens, oasis_probe._normalize_tokens(resp), merge=True
+        )
 
     def _api(self, method: str, path: str, payload: Any = None) -> Any:
         with self._lock:

@@ -88,8 +88,8 @@ def api_put(path, tok, payload):
     return _request_json(req)
 
 
-def _normalize_tokens(payload, existing=None):
-    d = dict(existing or {})
+def _normalize_tokens(payload):
+    d = {}
     for src, dst in (
         ("access_token", "access_token"),
         ("accesstoken", "access_token"),
@@ -135,7 +135,7 @@ def read_session(path):
         return None
 
 
-def commit_session(path, expected, tokens):
+def commit_session(path, expected, tokens, *, merge=False):
     """Compare and update under one short process lock shared with the bridge."""
     path = os.path.abspath(path)
     directory = os.path.dirname(path)
@@ -155,6 +155,12 @@ def commit_session(path, expected, tokens):
             current and expected and _same_session(current, expected)
         ):
             raise RuntimeError("Session changed. The newer session was left untouched.")
+        if merge:
+            # Probe and refresh own different fields. Apply only their changes
+            # to the latest session while holding the shared writer lock.
+            if not current:
+                raise RuntimeError("Session changed. Please sign in again.")
+            tokens = {**current, **tokens}
         if tokens is None:
             if current is not None:
                 os.remove(path)
@@ -165,6 +171,7 @@ def commit_session(path, expected, tokens):
             with os.fdopen(fd, "w", encoding="utf-8") as tmp:
                 json.dump(tokens, tmp, indent=2)
             os.replace(name, path)
+            return tokens
         except BaseException:
             os.remove(name)
             raise
@@ -262,9 +269,7 @@ def tokens():
             )
         if not _extract_access_token(r):
             raise RuntimeError("Token refresh did not return an access token.")
-        refreshed = _normalize_tokens(r, d)
-        commit_session(TOKEN_F, d, refreshed)
-        d = refreshed
+        d = commit_session(TOKEN_F, d, _normalize_tokens(r), merge=True)
     return d
 
 
@@ -499,7 +504,7 @@ def probe():
             ns = fetch_nodes(hdr)
             print(f"Auth succeeded with: {label}")
             if label in ("access_token", "id_token") and td.get("token_field") != label:
-                commit_session(TOKEN_F, td, {**td, "token_field": label})
+                commit_session(TOKEN_F, td, {"token_field": label}, merge=True)
             break
         except RuntimeError as e:
             last_err = e

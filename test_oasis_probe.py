@@ -152,6 +152,44 @@ class OasisOAuthAndSessionTests(unittest.TestCase):
                 oasis_probe.tokens()
         self.assertEqual(oasis_probe.load(oasis_probe.TOKEN_F)["session_id"], "B")
 
+    def test_probe_preserves_rotated_tokens_during_bridge_refresh(self):
+        old = dict(session_id="A", access_token="old", refresh_token="old-rt", obtained=time.time())
+        oasis_probe.save(oasis_probe.TOKEN_F, old)
+        bridge = oasisd.OasisBridge(oasis_probe.TOKEN_F)
+        rotated = dict(access_token="fresh", refresh_token="new-rt", id_token="new-id")
+
+        def refresh_during_fetch(header):
+            self.assertEqual(header, "old")
+            with patch.object(oasisd, "_http_json", return_value=rotated):
+                bridge._refresh_tokens()
+            return []
+
+        with patch.object(oasis_probe, "DIR", self._tmp.name), \
+             patch.object(oasis_probe, "fetch_nodes", side_effect=refresh_during_fetch), \
+             contextlib.redirect_stdout(io.StringIO()):
+            oasis_probe.probe()
+        self.assertEqual(oasis_probe.load(oasis_probe.TOKEN_F),
+                         {**bridge._tokens, "token_field": "access_token"})
+
+    def test_bridge_refresh_preserves_concurrent_probe_preference(self):
+        old = dict(session_id="A", access_token="old", refresh_token="rt", obtained=time.time())
+        oasis_probe.save(oasis_probe.TOKEN_F, old)
+        bridge = oasisd.OasisBridge(oasis_probe.TOKEN_F)
+
+        def probe_during_refresh(*args, **kwargs):
+            with patch.object(oasis_probe, "DIR", self._tmp.name), \
+                 patch.object(oasis_probe, "fetch_nodes", return_value=[]), \
+                 contextlib.redirect_stdout(io.StringIO()):
+                oasis_probe.probe()
+            return {"access_token": "fresh"}
+
+        with patch.object(oasisd, "_http_json", side_effect=probe_during_refresh):
+            bridge._refresh_tokens()
+        saved = oasis_probe.load(oasis_probe.TOKEN_F)
+        self.assertEqual(saved["access_token"], "fresh")
+        self.assertEqual(saved.get("token_field"), "access_token")
+        self.assertEqual(bridge._tokens, saved)
+
     def test_older_exchange_does_not_delete_newer_pending_pkce(self):
         oasis_probe.save(
             oasis_probe.STATE_F,
