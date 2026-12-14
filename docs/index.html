@@ -26,9 +26,9 @@
     "description": "Unofficial Android RGB controller for Oasis Ambient lights.",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Android 8.0 or newer",
-    "softwareVersion": "1.2.0",
+    "softwareVersion": "1.2.2",
     "url": "https://ljohn2.github.io/RGB-for-oasis/",
-    "downloadUrl": "https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.0/afterglow-v1.2.0.apk",
+    "downloadUrl": "https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.2/afterglow-v1.2.2.apk",
     "screenshot": "https://ljohn2.github.io/RGB-for-oasis/images/android-color-v1.2.0.png",
     "offers": {"@type": "Offer", "price": 0, "priceCurrency": "USD"},
     "license": "https://github.com/ljohn2/RGB-for-oasis/blob/main/LICENSE"
@@ -50,10 +50,10 @@
         <h1>Afterglow.<br><em>Full RGB control for Oasis lights.</em></h1>
         <p>Dim one Oasis Ambient lamp or warm up the room at sunset. Pick a custom RGB color and schedule it for later.</p>
         <div class="actions">
-          <a class="button" href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.0/afterglow-v1.2.0.apk"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>Download APK</a>
+          <a class="button" href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.2/afterglow-v1.2.2.apk"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>Download APK</a>
           <a href="#install">Installation guide ↓</a>
         </div>
-        <p class="small">v1.2.0 &nbsp;·&nbsp; Android 8.0+ &nbsp;·&nbsp; Free and open source</p>
+        <p class="small">v1.2.2 &nbsp;·&nbsp; Android 8.0+ &nbsp;·&nbsp; Free and open source</p>
         <p class="notice">Afterglow is independent. Oasis and Mixtiles do not make or endorse it.<br><a href="#compatibility">Compatibility and risks</a> · <a href="#privacy">Sign-in privacy</a></p>
       </div>
       <div class="art" id="preview">
@@ -211,13 +211,13 @@
       <div>
         <p class="label">Getting started</p>
         <h2>Install on Android</h2>
-        <p>Already have Oasis Lights? Install Afterglow over v1.1.1 or the earlier v1.2.0 build to keep your settings.</p>
+        <p>Already have Afterglow or Oasis Lights? Install v1.2.2 over v1.2.0 or v1.1.1 to keep your settings and saved colors.</p>
         <a href="https://github.com/ljohn2/RGB-for-oasis/releases/latest">Latest release on GitHub ↗</a>
       </div>
       <ol>
-        <li><strong>Download the signed <a href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.0/afterglow-v1.2.0.apk">Android APK</a>.</strong> You’ll need Android 8.0 or newer. To verify the download, use the <a href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.0/afterglow-v1.2.0.apk.sha256">SHA-256 checksum</a> for this build.</li>
+        <li><strong>Download the signed <a href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.2/afterglow-v1.2.2.apk">Android APK</a>.</strong> You’ll need Android 8.0 or newer. To verify the download, use the <a href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.2/afterglow-v1.2.2.apk.sha256">SHA-256 checksum</a> for this build.</li>
         <li><strong>Open the APK in Downloads.</strong> If Android asks, allow this browser or file manager to install unknown apps. You can turn that permission off afterward.</li>
-        <li><strong>Sign in with the Oasis account you used to set up your bulbs.</strong> Afterglow connects to the Oasis cloud over Wi-Fi or mobile data.</li>
+        <li><strong>Sign in with your Oasis account.</strong> Use email and password, Google SSO, or Apple SSO (Google SSO is verified on Android). Afterglow connects to the Oasis cloud over Wi-Fi or mobile data.</li>
       </ol>
     </section>
     <section id="faq" class="split">
@@ -230,7 +230,7 @@
         </details>
         <details id="privacy">
           <summary>Where does my sign-in information go?</summary>
-          <p>Afterglow sends your email and password directly to the Oasis cloud. The Android app stores session tokens on your phone and sends them to Oasis to authorize requests and renew your session.</p>
+          <p>Afterglow sends your email and password directly to the Oasis cloud, or opens Oasis OAuth in your browser for Google and Apple SSO. The Android app encrypts saved session tokens with Android Keystore and sends them to Oasis to authorize requests and renew your session.</p>
           <p>When you sign out, the app clears your account details and cached bulb information from your phone. It keeps your saved colors. The Python tools store their own session files on your computer. <a href="https://github.com/ljohn2/RGB-for-oasis#disclaimer-liability-and-privacy">Read the privacy notes</a>.</p>
         </details>
         <details><summary>How do I change the color of just one lamp?</summary>
