@@ -3,6 +3,7 @@ const art = document.querySelector('.art');
 const demo = art.querySelector('.demo');
 const palette = demo.querySelectorAll('button');
 const phone = art.querySelector('.phone');
+const phoneColors = phone.querySelectorAll('[data-preset], [data-saved]');
 
 // Match Android's HSV readouts while retaining each preset's brightness.
 function previewColor(name, hex) {
@@ -23,8 +24,10 @@ function previewColor(name, hex) {
   phone.querySelector('#sat-thumb').setAttribute('cx', 35 + 330 * saturation);
   phone.querySelector('#preset').textContent = name;
   for (const field of phone.querySelectorAll('.hex')) field.textContent = hex;
-  for (const item of phone.querySelectorAll('[data-preset], [data-saved]')) {
-    item.classList.toggle('selected', (item.dataset.preset || item.dataset.saved) === name);
+  for (const item of phoneColors) {
+    const selected = (item.dataset.preset || item.dataset.saved) === name;
+    item.classList.toggle('selected', selected);
+    item.setAttribute('aria-pressed', String(selected));
   }
   for (const button of palette) {
     button.setAttribute('aria-pressed', String(button.getAttribute('aria-label') === name));
@@ -39,12 +42,39 @@ for (const button of palette) {
   button.addEventListener('click', () => previewColor(name, hex));
   if (button.getAttribute('aria-pressed') === 'true') previewColor(name, hex);
 }
-for (const item of phone.querySelectorAll('[data-preset], [data-saved]')) {
+for (const item of phoneColors) {
   const name = item.dataset.preset || item.dataset.saved;
   const hex = item.querySelector('circle').getAttribute('fill').toUpperCase();
+  item.setAttribute('role', 'button');
+  item.setAttribute('tabindex', '0');
+  item.setAttribute('aria-label', item.dataset.saved ? 'Saved color ' + name : name);
   item.addEventListener('click', () => previewColor(name, hex));
+  item.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) previewColor(name, hex);
+  });
 }
 demo.hidden = false;
+
+const viewer = document.querySelector('.viewer');
+if (viewer.showModal) {
+  const image = viewer.querySelector('img');
+  for (const link of document.querySelectorAll('.gallery a')) {
+    link.setAttribute('aria-haspopup', 'dialog');
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      event.preventDefault();
+      image.alt = link.querySelector('img').alt;
+      image.src = link.href;
+      viewer.showModal();
+    });
+  }
+  viewer.querySelector('button').addEventListener('click', () => viewer.close());
+  viewer.addEventListener('click', event => {
+    if (event.target === viewer) viewer.close();
+  });
+}
 
 function openLinkedAnswer() {
   const target = document.getElementById(location.hash.slice(1));

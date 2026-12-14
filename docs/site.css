@@ -69,8 +69,20 @@ h1 + p { font-size: 1.16rem; max-width: 42ch; margin: 26px 0 32px }
 .demo button[aria-pressed=true]::before { outline: 2px solid white; outline-offset: 3px }
 .gallery { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 3%; margin-top: 40px }
 figure { margin: 0 }
-figure a { display: block; position: relative }
-figure a::after { content: "↗"; position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #141214cc; border: 1px solid #ffffff33; color: var(--ink); font-size: .8rem; opacity: 0; pointer-events: none }
+figure a { display: block; position: relative; cursor: zoom-in }
+html:has(.viewer[open]) { overflow: hidden }
+.viewer { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; max-height: 96dvh }
+.viewer::backdrop { background: #090709ed }
+.viewer button {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 8px auto; height: 48px;
+  padding: 0 18px; border-radius: 24px; border: 1px solid var(--rule);
+  background: #302a2d; color: var(--ink); font: inherit; cursor: pointer;
+}
+.viewer button:hover { color: var(--accent) }
+.viewer button:focus-visible { outline-offset: -4px }
+.viewer button span { font-size: 1.5rem }
+.viewer img { display: block; max-width: 96vw; max-height: calc(96vh - 56px); max-height: calc(96dvh - 56px); border-radius: 12px }
+figure a::after { content: "â†—"; position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: #141214cc; border: 1px solid #ffffff33; color: var(--ink); font-size: .8rem; opacity: 0; pointer-events: none }
 figure a:hover::after, figure a:focus-visible::after { opacity: 1 }
 figure img { display: block; width: 100%; height: auto; border-radius: 6% / 2.5%; border: 1px solid var(--rule) }
 figure a:hover img { border-color: #ffffff44; transform: translateY(-3px) }
@@ -103,9 +115,13 @@ footer span { margin-right: auto }
 }
 @media(max-width:800px) {
   .hero, .split { grid-template-columns: 1fr; gap: 28px }
-  .hero { padding: 20px 0 36px }
-  .art { order: -1; width: min(100%, 440px); margin: auto; height: min(106vw, 460px) }
-  .copy { text-align: center }
+  .hero { padding: 12px 0 36px; gap: 16px }
+  .art { order: -1; width: min(100%, 440px); margin: auto; height: min(84vw, 390px) }
+  .copy { text-align: center; display: flex; flex-direction: column }
+  .copy .label { margin-bottom: 10px }
+  .copy h1 + p { order: 1; margin-block: 8px 0 }
+  .copy .notice { order: 2 }
+  .actions { margin-top: 18px }
   h1 em { margin-inline: auto }
   .copy p { margin-left: auto; margin-right: auto }
   .actions { justify-content: center }
@@ -124,15 +140,21 @@ footer span { margin-right: auto }
   nav { width: 100%; justify-content: space-between; gap: 5px }
   .brand { margin: auto }
   .demo { left: 50%; transform: translateX(-50%) }
-  .art { height: calc(84vw + 94px) }
+  .art { height: 76vw; height: min(76vw, 36svh, 330px); min-height: 246px; max-width: 360px }
   .phone { height: calc(100% - 108px); right: 6% }
-  .lamp { bottom: 30% }
+  .lamp { bottom: 39%; left: 7%; width: 32% }
   nav a { display: flex; gap: 3px; align-items: center; min-height: 44px }
   header { gap: 6px; padding-bottom: 6px }
-  .hero { padding-top: 16px }
+  .hero { padding-top: 8px }
   .notice { margin-top: 15px }
   h1 + p { font-size: 1.05rem; margin: 20px 0 24px }
   .actions { flex-direction: column }
   .button { width: 100%; max-width: 320px }
   .small { font-size: .8rem }
+}
+
+@media(max-width:580px) and (max-height:600px) {
+  header { padding-top: 6px; gap: 0 }
+  .hero { gap: 8px; padding-top: 4px }
+  .actions { margin-top: 10px }
 }

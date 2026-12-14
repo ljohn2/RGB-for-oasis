@@ -17,7 +17,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Afterglow Android room dial and violet RGB picker">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="site.css?v=4">
+  <link rel="stylesheet" href="site.css?v=5">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -58,7 +58,7 @@
       </div>
       <div class="art" id="preview">
         <div class="glow"></div>
-        <svg class="phone" viewBox="0 0 400 960" width="400" height="960" aria-hidden="true" fill="#fff7ed" font-size="14">
+        <svg class="phone" viewBox="0 0 400 960" width="400" height="960" role="group" aria-label="Phone preview colors" fill="#fff7ed" font-size="14">
           <defs>
             <linearGradient id="sample" x2="0" y2="1">
               <stop stop-color="var(--light)" stop-opacity=".45"/>
@@ -75,6 +75,7 @@
               <stop offset="1" stop-color="var(--pure, #4b00f6)"/>
             </linearGradient>
           </defs>
+          <g aria-hidden="true">
           <rect width="400" height="960" fill="#111113"/>
           <text x="22" y="21" font-size="12">12:10</text>
           <path d="M328 18v-4m5 4v-8m5 8V6" stroke="white" stroke-width="3"/>
@@ -106,6 +107,7 @@
           <text x="36" y="414" font-size="12" fill="#c9bfbd">Hex color</text>
           <text x="36" y="444" class="hex">#8B5CF6</text>
           <text x="300" y="440" fill="#ffbf82">Save color</text>
+          </g>
           <g text-anchor="middle" font-size="12" fill="#c9bfbd">
             <g transform="translate(65 538)" data-preset="Crimson">
               <circle r="15" fill="#ff1e1e"/><text y="36">Crimson</text>
@@ -147,12 +149,14 @@
             <circle cx="22" cy="24" r="10" fill="#2563eb"/>
             <text x="40" y="29">#2563EB　 ×</text>
           </g>
+          <g aria-hidden="true">
           <rect x="97" y="866" width="206" height="58" rx="29" fill="#231f20" stroke="#403839"/>
           <circle cx="123" cy="895" r="10" fill="var(--light)"/>
           <text x="142" y="900" class="hex">#8B5CF6</text>
           <rect x="223" y="871" width="76" height="48" rx="24" fill="#ffbf82"/>
           <text x="261" y="901" text-anchor="middle" font-weight="600" fill="#111113">Apply</text>
           <rect x="146" y="946" width="108" height="4" rx="2" fill="white"/>
+          </g>
         </svg>
         <div class="lamp" aria-hidden="true"></div>
         <div class="demo" hidden>
@@ -230,13 +234,13 @@
         </details>
         <details id="privacy">
           <summary>Where does my sign-in information go?</summary>
-          <p>Afterglow sends your email and password directly to the Oasis cloud, or opens Oasis OAuth in your browser for Google and Apple SSO. The Android app encrypts saved session tokens with Android Keystore and sends them to Oasis to authorize requests and renew your session.</p>
+          <p>If you use email, Afterglow sends your email and password directly to Oasis. If you choose Google or Apple, the Oasis sign-in page opens in your browser. Afterglow encrypts the information it saves on your phone to keep you signed in.</p>
           <p>When you sign out, the app clears your account details and cached bulb information from your phone. It keeps your saved colors. The Python tools store their own session files on your computer. <a href="https://github.com/ljohn2/RGB-for-oasis#disclaimer-liability-and-privacy">Read the privacy notes</a>.</p>
         </details>
         <details id="sso">
           <summary>Can I sign in with Google or Apple?</summary>
-          <p>Yes. Google sign-in has been tested on Android, and Apple sign-in uses the same Oasis browser login flow.</p>
-          <p>If you also have the official Oasis app installed, Android may ask which app should open the redirect link after you sign in. Pick <strong>Afterglow</strong>. If the Oasis app opens automatically, open Android Settings → Apps → Oasis → Open by default and clear its default link setting.</p>
+          <p>Google sign-in has been tested on Android. Apple sign-in is available but hasn’t been verified yet.</p>
+          <p>If you also have the official Oasis app installed, Android may ask which app to open after you sign in. Pick <strong>Afterglow</strong>. If the Oasis app opens automatically, open Android Settings → Apps → Oasis → Open by default and clear its default link setting.</p>
         </details>
         <details><summary>How do I change the color of just one lamp?</summary>
           <p>Under Individual lights, tap the lamp and open Color. Adjust hue and saturation or enter a hex code. Tap Apply to change that lamp. To keep the swatch on your phone, tap Save color.</p></details>
@@ -251,7 +255,11 @@
       </div>
     </section>
   </main>
+  <dialog class="viewer" aria-label="Enlarged screenshot">
+    <button type="button" autofocus>Close <span aria-hidden="true">×</span></button>
+    <img alt="">
+  </dialog>
   <footer><span>Afterglow · Unofficial</span><a href="https://github.com/ljohn2/RGB-for-oasis/issues">Questions and bugs</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/LICENSE">MIT license</a><a href="https://github.com/ljohn2/RGB-for-oasis#attributions">Credits</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/android/app/src/main/assets/THIRD_PARTY_NOTICES.txt">Third-party notices</a><a href="https://github.com/ljohn2/RGB-for-oasis/blob/main/NOTICE.md">Interoperability</a></footer>
-  <script src="preview.js?v=3"></script>
+  <script src="preview.js?v=4"></script>
 </body>
 </html>

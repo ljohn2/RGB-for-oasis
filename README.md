@@ -22,7 +22,7 @@ Open **Color** for a room or a single bulb. Use the hue and saturation sliders t
 
 Tap **Save color** to keep a swatch and its hex code in both the picker and the color schedule editor. If you remove one by mistake, tap **Undo**.
 
-Each bulb can store up to 10 schedules for color and brightness. Choose a time and the days you want it to repeat. In Android v1.2.1, tap **Run once** for a single event. ESP RainMaker stores these schedules on the bulb through `esp.service.schedule` (`Schedule.Schedules`), so they run even when your phone is offline.
+Each bulb can store up to 10 schedules for color and brightness. Choose a time and the days you want it to repeat. On Android, tap **Run once** for a single event. ESP RainMaker stores these schedules on the bulb through `esp.service.schedule` (`Schedule.Schedules`), so they run even when your phone is offline.
 
 ### How the app matches the color you picked
 
@@ -206,7 +206,7 @@ Open the [latest release](https://github.com/ljohn2/RGB-for-oasis/releases/lates
 
 **Can I sign in with Google or Apple?**
 
-Yes. Google sign-in has been tested on Android, and Apple sign-in uses the same Oasis browser login flow. If you also have the official Oasis app installed, Android may ask which app should open the redirect link after you sign in; pick **Afterglow**. If the Oasis app opens automatically, open Android **Settings → Apps → Oasis → Open by default** and clear its default link setting.
+Google sign-in has been tested on Android. Apple sign-in is available but hasn’t been verified yet. If you also have the official Oasis app installed, Android may ask which app to open after you sign in. Choose **Afterglow**. If the Oasis app opens automatically, open Android **Settings → Apps → Oasis → Open by default** and clear its default link setting.
 
 **Can I change the color of one lamp without turning on the others?**
 
