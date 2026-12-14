@@ -1,15 +1,13 @@
-# RGB Color Control & On-Device RGB Schedules
+# RGB color control and on-device schedules
 
 > [!WARNING]
-> Driving Oasis Ambient bulbs via direct 5-channel `Light Set` PWM commands is an **unofficial, manufacturer-unsupported control path**. Use at your own risk — the author is not responsible for any hardware damage, malfunction, or voided warranty that may occur.
+> Driving Oasis Ambient bulbs with direct 5-channel `Light Set` PWM commands is an unofficial, unsupported control path. Use it at your own risk. The author is not responsible for hardware damage, malfunction or voided warranties.
 
-Oasis lights (tested on Oasis Ambient hardware) contain an **ESP32-C6** microcontroller paired with an **SM5235E 5-channel LED driver** (`red`, `green`, `blue`, `cold`, `warm`). Even though standard CCT white control exposes `Power`, `Brightness`, and `CCT` (`1000K–4000K`), the firmware also accepts direct 5-channel PWM commands via the `Light Set` parameter.
+Oasis Ambient bulbs tested with Afterglow use an ESP32-C6 microcontroller and an SM5235E 5-channel LED driver (`red`, `green`, `blue`, `cold`, `warm`). Standard white control exposes `Power`, `Brightness` and `CCT` (1000 K to 4000 K), while the firmware also accepts direct 5-channel PWM commands through the `Light Set` parameter.
 
----
+## Direct 5-channel `Light Set` payload
 
-## 1. Direct 5-Channel `Light Set` Payload
-
-To drive an Oasis light in full RGB color mode, send a `PUT /v1/user/nodes/params` request with `Light Set` under the bulb's `Light` device object:
+To set a bulb to an RGB color, send a `PUT /v1/user/nodes/params` request with `Light Set` under the bulb's `Light` object:
 
 ```json
 [
@@ -31,21 +29,18 @@ To drive an Oasis light in full RGB color mode, send a `PUT /v1/user/nodes/param
 ]
 ```
 
-### Important Firmware Behavior
-- **Do NOT send `Light Mode: 1` together with `Light Set`.** Sending `Light Set` directly activates the 5 PWM channels; including `Light Mode` can override or reset the color state.
-- **Include `"Power": true` when waking from Off.** If the bulb is currently off, include `Power: true` in the same payload so the output turns on cleanly.
-- **Returning to White / CCT mode:** Simply send a standard `CCT` payload (e.g., `{"Power": true, "CCT": 2800}`) and clear client-side RGB tracking.
-- **State echo quirk:** Cloud polling (`GET /v1/user/nodes?node_details=true`) does not continuously mirror arbitrary `Light Set` RGB hex values back as a separate hex parameter, so both the Android app (`OasisViewModel.activeColors`) and the local bridge (`OasisBridge._color_state`) track active RGB colors per bulb and apply brightness changes through `Light Set` while a bulb is in color mode.
+### Firmware quirks
 
----
+- Omit `Light Mode: 1` when sending `Light Set`. Sending `Light Set` directly activates the 5 PWM channels, while including `Light Mode` can override or reset the color state.
+- Include `"Power": true` when waking a bulb from off so the output turns on cleanly in the same request.
+- To return to white/CCT mode, send a normal `CCT` payload (such as `{"Power": true, "CCT": 2800}`) and clear client-side RGB tracking.
+- Cloud polling (`GET /v1/user/nodes?node_details=true`) does not echo arbitrary `Light Set` RGB values back as a separate hex parameter. Both the Android app (`OasisViewModel.activeColors`) and the local bridge (`OasisBridge._color_state`) track active RGB colors per bulb and apply brightness changes through `Light Set` while a bulb is in color mode.
 
-## 2. SM5235E Perceptual Color Calibration
+## SM5235E color calibration
 
-Driving the SM5235E LED channels with raw sRGB bytes (`0..255` divided by `255.0`) produces two visual artifacts:
-1. **Washed-out mixed hues** (orange looks pale yellow, purple looks white-pink, cyan looks washed out) because human vision responds non-linearly while PWM duty cycles are linear.
-2. **Green/blue channel dominance** because the green and blue LED dies have higher luminous efficacy than the red channel.
+Sending raw sRGB bytes (`0..255` divided by `255.0`) straight to the SM5235E driver causes two issues. Mixed colors wash out (orange looks pale yellow, purple looks white-pink, cyan looks faded) because human vision is non-linear while PWM duty cycles are linear. Green and blue LEDs also overpower red because their emitters have higher luminous efficacy.
 
-Both [`OasisConstants.rgbToPwm`](../android/app/src/main/java/com/local/oasislights/data/OasisModels.kt) and [`_rgb_to_pwm`](../oasisd.py) apply the exact same calibration pipeline:
+Both [`OasisConstants.rgbToPwm`](../android/app/src/main/java/com/local/oasislights/data/OasisModels.kt) and [`_rgb_to_pwm`](../oasisd.py) apply the same calibration before rounding each channel to 4 decimal places:
 
 ```text
 scale     = clamp((brightness_pct / 100.0) ^ 1.6, 0.02, 1.0)
@@ -59,25 +54,20 @@ warm_pwm  = 0.0
 
 | Constant | Value | Purpose |
 |---|---|---|
-| `RGB_GAMMA` | `2.2` | sRGB → linear light conversion for accurate mixed hues |
-| Brightness exponent | `1.6` | Perceptually uniform dimming curve with a `0.02` low-end floor |
+| `RGB_GAMMA` | `2.2` | sRGB to linear conversion for accurate mixed hues |
+| Brightness exponent | `1.6` | Smoother dimming curve with a `0.02` low-end floor |
 | `GAIN_R` | `1.00` | Reference red channel gain |
 | `GAIN_G` | `0.72` | Attenuates over-bright green emitter |
 | `GAIN_B` | `0.85` | Attenuates over-bright blue emitter |
 
-Each PWM value is rounded to 4 decimal places before serialization.
+## On-device RGB schedules (`Schedule.Schedules`)
 
----
+Oasis's `Light.Automations` schema only accepts `brightness` and `temperature` (Kelvin) and cannot trigger RGB colors. The firmware also runs ESP RainMaker's `esp.service.schedule` service (`Schedule.Schedules`), which runs arbitrary parameter actions on the ESP32-C6 bulb without a phone or bridge online.
 
-## 3. On-Device RGB Color Schedules (`Schedule.Schedules`)
+Each bulb supports up to 10 schedules with `operation` values `"add"`, `"edit"`, `"enable"`, `"disable"` and `"remove"`.
 
-Oasis's native `Light.Automations` schema only accepts `brightness` and `temperature` (Kelvin) — it cannot trigger RGB colors. However, the firmware also runs ESP RainMaker's standard **`esp.service.schedule`** service (`Schedule.Schedules`), which executes arbitrary parameter actions directly on the ESP32-C6 bulb with no phone or bridge online.
+### Wire payload (`add` / `edit`)
 
-### Capacity & Operations
-- **Max schedules per bulb:** 10
-- **Supported `operation` values:** `"add"`, `"edit"`, `"enable"`, `"disable"`, `"remove"`
-
-### Wire Payload (`add` / `edit`)
 ```json
 [
   {
@@ -113,8 +103,9 @@ Oasis's native `Light.Automations` schema only accepts `brightness` and `tempera
 ]
 ```
 
-### Day-of-Week Bitmask Conversion
-Note that Oasis Warmth `Automations` and RainMaker `Schedule.Schedules` use **different bit orders** for days of the week:
+### Day-of-week bitmask conversion
+
+Oasis warmth `Automations` and RainMaker `Schedule.Schedules` use different bit orders for days of the week:
 
 | Bit | Oasis `Automations` (`daysOfWeek`) | RainMaker `Schedule` (`triggers[].d`) |
 |---|---|---|
@@ -129,4 +120,4 @@ Note that Oasis Warmth `Automations` and RainMaker `Schedule.Schedules` use **di
 
 For RGB schedules, [RainMaker](https://docs.rainmaker.espressif.com/docs/product_overview/features/scheduling/) uses `d = 0` for a one-time event and `d = 127` for daily repeats. The Android editor offers **Run once** for RGB schedules only.
 
-The Android app converts the masks with `OasisConstants.sunMaskToRmDays` and `OasisConstants.rmDaysToSunMask`. It encodes the human-readable hex color and brightness percentage in the schedule `name` (e.g., `Color #2563EB · 80%`) so the exact uncalibrated picker color round-trips cleanly on reload.
+The Android app converts masks with `OasisConstants.sunMaskToRmDays` and `OasisConstants.rmDaysToSunMask`. It stores the hex color and brightness percentage in the schedule `name` (for example, `Color #2563EB · 80%`) so the uncalibrated picker color reloads accurately.

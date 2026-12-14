@@ -1,20 +1,19 @@
-# API & Architecture Guide
+# API and architecture guide
 
-This document covers the Oasis ESP RainMaker cloud endpoints, authentication lifecycle, state synchronization strategy, Warmth `Automations` schema, and the local Python bridge HTTP API.
+This document covers the Oasis ESP RainMaker cloud endpoints, authentication lifecycle, state synchronization, warmth `Automations` schema and the local Python bridge HTTP API.
 
 These are unofficial interfaces. Read the [interoperability notice](../NOTICE.md) and [privacy notes](../README.md#disclaimer-liability-and-privacy) before using them. Use fictional values in examples and never post raw device responses or authorization headers.
 
----
+## Cloud API overview
 
-## 1. Cloud API Overview
+Oasis Ambient lights connect to an AWS API Gateway ESP RainMaker deployment:
 
-Oasis Ambient lights connect to an AWS API Gateway–hosted **ESP RainMaker** deployment:
-
-- **API Base:** `https://0sb7eb48mj.execute-api.us-east-1.amazonaws.com/dev/v1`
-- **Cognito OAuth Domain (optional PKCE login):** `https://applogin.heyoasis.com`
+- API base: `https://0sb7eb48mj.execute-api.us-east-1.amazonaws.com/dev/v1`
+- Cognito OAuth domain (PKCE login): `https://applogin.heyoasis.com`
 
 ### Authentication (`POST /v1/login2`)
-Direct email + password sign-in:
+
+Direct email and password sign-in:
 ```json
 POST /v1/login2
 {
@@ -22,9 +21,9 @@ POST /v1/login2
   "password": "********"
 }
 ```
-Returns `accesstoken`, `idtoken`, and `refreshtoken`.
+Returns `accesstoken`, `idtoken` and `refreshtoken`.
 
-Refreshing an expired token:
+Refreshing an expired password session:
 ```json
 POST /v1/login2
 {
@@ -32,31 +31,34 @@ POST /v1/login2
   "refreshtoken": "<refresh_token>"
 }
 ```
-Android sends the access token in the `Authorization` header for device requests. It sends the username and refresh token to the sign-in endpoint to renew the session. It refreshes tokens older than 50 minutes and retries once after a `401` or `403` response.
 
-Starting with v1.2.1, Android encrypts session tokens with AES-GCM using a key held by Android Keystore. The app migrates older plaintext tokens when it reads them. If it cannot protect or read a saved session, it asks you to sign in again. Saved colors are stored separately.
+Android sends the access token in the `Authorization` header for device requests. Password sessions refresh through `/v1/login2`, while Google and Apple OAuth sessions refresh through Cognito `/oauth2/token`. The app refreshes tokens older than 50 minutes and retries once after a `401` or `403` response.
 
-Concurrent requests share a token refresh. Signing out or signing in starts a new session, so a request from a previous session cannot retry with credentials from the new one. If the refresh endpoint rejects the session or a retry returns HTTP 401, the app returns to sign-in.
+Starting with v1.2.1, Android encrypts session tokens with AES-GCM using a key held by Android Keystore and migrates older plaintext tokens on read. If it cannot protect or read a saved session, it asks you to sign in again. Saved colors are stored separately.
 
-The Python CLI and bridge read and update a shared local token file. Depending on the sign-in flow and the API response, the Python tools can use an access or ID token for device requests. Password sessions use the refresh flow above. OAuth sessions use the Oasis Cognito token endpoint. The web app sends commands to the local bridge, which makes the cloud requests.
+Concurrent requests share a token refresh. Signing out or signing in starts a new session, so a request from a previous session cannot retry with credentials from the new one. If the refresh endpoint rejects the session (`invalid_grant` or HTTP 401/403) or a retry returns HTTP 401, the app returns to sign-in.
 
----
+The Python CLI and bridge read and update a shared local token file. Depending on the sign-in flow and API response, the Python tools can use an access or ID token for device requests. Password sessions use the refresh flow above, and OAuth sessions use the Oasis Cognito token endpoint. The web app sends commands to the local bridge, which makes the cloud requests.
 
-## 2. Reading & Writing Bulb State
+## Reading and writing bulb state
 
-### Read All Nodes
+### Read all nodes
+
 ```http
 GET /v1/user/nodes?node_details=true
 Authorization: <access_token>
 ```
-Typical round-trip time is ~200–270 ms. Each node in `node_details` includes:
-- `id` / `node_id` — Unique RainMaker node identifier
-- `status.connectivity.connected` — Online status
-- `config.devices[]` — Device parameter schema (dynamically resolved for `Power`, `Brightness`, `CCT`)
-- `params.Light` — Live state, `Automations`, and `Automations Paused`
-- `params.Schedule.Schedules` — On-device RainMaker schedules (used for RGB Color Schedules)
 
-### Write Parameters (Single or Batch)
+Typical round-trip time is 200 to 270 ms. Each node in `node_details` includes:
+
+- `id` / `node_id`: unique RainMaker node identifier
+- `status.connectivity.connected`: online status
+- `config.devices[]`: device parameter schema (resolved dynamically for `Power`, `Brightness` and `CCT`)
+- `params.Light`: live state, `Automations` and `Automations Paused`
+- `params.Schedule.Schedules`: on-device RainMaker schedules (used for RGB color schedules)
+
+### Write parameters (single or batch)
+
 ```http
 PUT /v1/user/nodes/params
 Authorization: <access_token>
@@ -75,25 +77,25 @@ Content-Type: application/json
   }
 ]
 ```
-Multiple bulbs can be updated atomically in a single HTTP request by passing one object per `node_id` in the array. Typical acknowledgement time is ~180 ms.
 
-### Optimistic UI Reconciliation
-ESP RainMaker acknowledges `PUT /user/nodes/params` quickly (~180 ms), but the updated device shadow often takes **~15–20 seconds** to echo back on `GET /user/nodes?node_details=true`.
+Multiple bulbs can be updated in a single HTTP request by passing one object per `node_id` in the array. Typical acknowledgement time is about 180 ms.
+
+### Optimistic UI reconciliation
+
+ESP RainMaker acknowledges `PUT /user/nodes/params` quickly (around 180 ms), while the updated device shadow often takes 15 to 20 seconds to echo back on `GET /user/nodes?node_details=true`.
 
 The Android app refreshes on return to the foreground and every ten seconds while visible. It pauses polling in the background. If an automatic request fails quickly with a connection or server error, the app retries once three seconds after the first attempt began.
 
-To prevent sliders and toggles from snapping back to stale values during polling:
+To keep sliders and toggles from snapping back to stale values during polling:
 
-- Both `OasisViewModel` (Android) and `OasisBridge` (`oasisd.py`) maintain a per-bulb optimistic cache with a **35-second TTL**.
+- Both `OasisViewModel` (Android) and `OasisBridge` (`oasisd.py`) keep a per-bulb optimistic cache with a 35-second TTL.
 - Pending changes clear when the cloud reports the expected values or after 35 seconds. Android clears the RGB adjustment on acknowledgment and tracks any remaining power change separately.
 - The cloud may omit the active RGB value. Android remembers the last acknowledged color and level until it sees a conflicting brightness, temperature or power state. A change from another controller that leaves all three values unchanged can go undetected.
 - Brightness and warmth slider changes are debounced before the app sends them. Hue and saturation changes stay in the picker until you tap **Apply**.
 
----
+## Warmth schedules (`Light.Automations`)
 
-## 3. Warmth Schedules (`Light.Automations`)
-
-Oasis's native warmth scheduling runs directly on the bulbs via `Light.Automations` and `Light.Automations Paused`:
+Oasis's warmth scheduling runs on the bulbs through `Light.Automations` and `Light.Automations Paused`:
 
 ```json
 {
@@ -125,23 +127,21 @@ Oasis's native warmth scheduling runs directly on the bulbs via `Light.Automatio
 
 | Field | Values |
 |---|---|
-| `startTime.type` | `"fixed"` (`minutes`: `0..1439`), `"sunrise"` (`offset`: `-120..120`), or `"sunset"` (`offset`: `-120..120`) |
-| `daysOfWeek` | 7-bit mask, Sunday = bit 0 (`1`) .. Saturday = bit 6 (`64`), `127` = Every day |
-| `brightness` | `0` = Turn Off, `1..100` = target percentage |
+| `startTime.type` | `"fixed"` (`minutes`: `0..1439`), `"sunrise"` (`offset`: `-120..120`) or `"sunset"` (`offset`: `-120..120`) |
+| `daysOfWeek` | 7-bit mask, Sunday = bit 0 (`1`) .. Saturday = bit 6 (`64`), `127` = every day |
+| `brightness` | `0` = turn off, `1..100` = target percentage |
 | `temperature` | `1000..4000` (Kelvin) |
-| `fadeDuration` | Transition duration in seconds (`0` = Instant) |
+| `fadeDuration` | Transition duration in seconds (`0` = instant) |
 
----
+## Local bridge HTTP API (`oasisd.py`)
 
-## 4. Local Bridge HTTP API (`oasisd.py`)
-
-When running `python oasisd.py` (default `http://127.0.0.1:8765`), the following endpoints are available alongside the PWA:
+When running `python oasisd.py` (default `http://127.0.0.1:8765`), these endpoints are available alongside the PWA:
 
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/` | Serves the installable PWA (`web/index.html`) |
 | `GET` | `/api/health` | Health check (`{"ok": true}`) |
-| `GET` | `/api/lights` | Current state snapshot (including optimistic values, presets, swatches, and RTT) |
+| `GET` | `/api/lights` | Current state snapshot (optimistic values, presets, swatches and RTT) |
 | `POST` | `/api/refresh` | Forces an immediate cloud poll and returns the updated snapshot |
 | `POST` | `/api/all/set` | Updates all discovered lights |
 | `POST` | `/api/light/<id_or_index_or_name>/set` | Updates a single light |
@@ -154,7 +154,8 @@ The bridge holds one pending verifier in memory for up to ten minutes. It checks
 
 These restrictions apply to sign-in. Keep the lighting API private.
 
-### Example Request Bodies for `/set`
+### Example request bodies for `/set`
+
 ```json
 { "power": true, "brightness": 75, "kelvin": 2400 }
 ```
