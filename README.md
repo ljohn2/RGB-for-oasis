@@ -40,7 +40,7 @@ See [docs/RGB_PROTOCOL.md](docs/RGB_PROTOCOL.md) for wire payloads, firmware qui
 
 ### Android app (`android/`)
 
-The Android app uses Kotlin and Jetpack Compose (Material 3). It connects directly to the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. Sign in with email and password, Google SSO, or Apple SSO (Google SSO is verified on-device; Apple SSO uses the same Oasis OAuth flow).
+The Android app uses Kotlin and Jetpack Compose (Material 3). It connects directly to the Oasis ESP RainMaker cloud over Wi-Fi or mobile data. Sign in with your existing Oasis account using email, Google or Apple.
 
 <table>
   <tr>
@@ -116,9 +116,9 @@ Afterglow was previously called Oasis Lights. Install the updated APK over the p
 
 ### Android release APK
 
-1. Download the signed APK (`afterglow-v1.2.0.apk`) from the [GitHub Releases](https://github.com/ljohn2/RGB-for-oasis/releases/latest) page.
+1. Download the signed APK (`afterglow-v1.2.2.apk`) from the [GitHub Releases](https://github.com/ljohn2/RGB-for-oasis/releases/latest) page.
 2. Open the APK on Android 8.0 (API 26) or newer. If Android asks, allow **Install unknown apps**.
-3. Sign in with your Oasis account email and password.
+3. Sign in with your existing Oasis account using email, Google or Apple.
 4. For quick access to room presets, long-press the home screen, open **Widgets** and add Afterglow.
 
 To build the Android app from source, see [docs/BUILDING_ANDROID.md](docs/BUILDING_ANDROID.md).
@@ -192,7 +192,7 @@ Afterglow is an independent project. It is not affiliated with, sponsored by or 
 
 Use Afterglow only with accounts and lights you own or have permission to control. Its unofficial interfaces may change or stop working. To the extent permitted by law, the developer disclaims liability for hardware damage, account restrictions or loss of service. Review the [Oasis terms of service](https://heyoasis.com/en/terms). Afterglow’s MIT license covers the project’s own software. It does not grant rights to third-party brands, firmware, hardware designs or services.
 
-When you sign in on Android, Afterglow sends your email and password directly to the Oasis cloud, or opens the Oasis OAuth login page in your browser for Google and Apple SSO. It saves your email, session tokens and cached bulb details in private app storage on your phone. Starting with v1.2.1, Afterglow encrypts the tokens using Android Keystore (and in v1.2.2, temporary OAuth PKCE state is encrypted and expires after 10 minutes). Afterglow sends an access token to Oasis with each device request and a refresh token when it needs to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
+When you sign in on Android, Afterglow either sends your email and password directly to the Oasis cloud or opens the Oasis login page in your browser for Google or Apple sign-in. It saves your email, session tokens and cached bulb details in private app storage on your phone, encrypting saved tokens and temporary sign-in state with Android Keystore. Afterglow sends an access token to Oasis with each device request and a refresh token when it needs to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
 
 On a computer, you can sign in through the Python CLI with a password or use OAuth in your browser. The CLI and bridge share a local `tokens.json` file and send tokens to the Oasis services to authorize requests and renew sessions. The CLI can also write sign-in state and device details to `pkce.json`, `nodes_raw.json` and `nodes.json`. Keep those files private. Signing out on Android does not clear them.
 
@@ -203,6 +203,10 @@ Afterglow does not run a separate login server or collect usage analytics. See t
 **Where can I download the Afterglow Android APK?**
 
 Open the [latest release](https://github.com/ljohn2/RGB-for-oasis/releases/latest) and choose the file ending in .apk under Assets. You need Android 8.0 or newer and the Oasis account you used to set up your lights. See the [installation guide](https://ljohn2.github.io/RGB-for-oasis/#install).
+
+**Can I sign in with Google or Apple?**
+
+Yes. Google sign-in has been tested on Android, and Apple sign-in uses the same Oasis browser login flow. If you also have the official Oasis app installed, Android may ask which app should open the redirect link after you sign in; pick **Afterglow**. If the Oasis app opens automatically, open Android **Settings → Apps → Oasis → Open by default** and clear its default link setting.
 
 **Can I change the color of one lamp without turning on the others?**
 
