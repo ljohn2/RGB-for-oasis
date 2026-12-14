@@ -1,5 +1,6 @@
 package com.local.oasislights
 
+import com.local.oasislights.data.OasisApiException
 import com.local.oasislights.data.OasisConstants
 import com.local.oasislights.data.OasisLight
 import com.local.oasislights.data.OasisOAuth
@@ -7,6 +8,7 @@ import com.local.oasislights.data.PendingPkce
 import com.local.oasislights.data.OAuthCallbackResult
 import com.local.oasislights.data.RgbReading
 import com.local.oasislights.data.SessionChangedException
+import com.local.oasislights.data.isRefreshSessionExpired
 import com.local.oasislights.data.occursOnOffset
 import com.local.oasislights.data.requireSession
 import com.local.oasislights.ui.followsDial
@@ -230,5 +232,17 @@ class OasisLogicTest {
             .encodeToString("""{"sub":"123","email":"user@example.com"}""".toByteArray(Charsets.UTF_8))
         assertEquals("user@example.com", OasisOAuth.extractEmailFromIdToken("hdr.$payload.sig"))
         assertEquals("", OasisOAuth.extractEmailFromIdToken("not-a-jwt"))
+    }
+
+    @Test
+    fun refreshExpiryOnlyTreatsInvalidGrant400AsExpired() {
+        assertTrue(isRefreshSessionExpired("oauth", OasisApiException(400, "Refresh token expired", "invalid_grant")))
+        assertFalse(isRefreshSessionExpired("oauth", OasisApiException(400, "Bad request", "invalid_request")))
+        assertFalse(isRefreshSessionExpired("oauth", OasisApiException(400, "Mentions invalid_grant in text", "invalid_request")))
+        assertTrue(isRefreshSessionExpired("oauth", OasisApiException(400, "invalid_grant")))
+        assertFalse(isRefreshSessionExpired("password", OasisApiException(400, "invalid_grant", "invalid_grant")))
+        assertTrue(isRefreshSessionExpired("oauth", OasisApiException(401, "Unauthorized")))
+        assertTrue(isRefreshSessionExpired("password", OasisApiException(403, "Forbidden")))
+        assertFalse(isRefreshSessionExpired("oauth", OasisApiException(500, "Server error")))
     }
 }

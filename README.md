@@ -108,7 +108,7 @@ The bridge runs at `http://127.0.0.1:8765` and uses only the Python standard lib
 
 You can install the web app (`web/index.html`, `manifest.webmanifest`, `sw.js`) as a PWA from your browser. Adjust brightness and color temperature in Kelvin for one bulb or the whole room. Choose a warmth preset, pick one of eight RGB swatches or choose **Custom** to mix your own color.
 
-Scripts and dashboards can use the JSON endpoints `/api/lights`, `/api/all/set`, `/api/light/<id>/set` and `/api/refresh`. For remote access over Tailscale, run `tailscale serve --bg 8765`. See the [computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html) for step-by-step instructions.
+Scripts and dashboards can use the JSON endpoints `/api/lights`, `/api/all/set`, `/api/light/<id>/set` and `/api/refresh`. The lighting API has no separate access controls. Keep it private. Anyone who can reach the bridge can operate your lights once you sign in. See the [computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html) for step-by-step instructions.
 
 ### Python CLI (`oasis_probe.py`)
 
@@ -133,6 +133,12 @@ Use Python 3.10 or newer (`python`, `py` on Windows, or `python3` on macOS and L
 
 You can also follow the [interactive computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html).
 
+**Quick start for the web app.** From the project folder, run `python oasisd.py`. The browser opens on this computer. Sign in with email, Google or Apple, or go straight to the dashboard if you already signed in through the CLI. Use `--no-browser` for a background server. Signing out removes the local session shared with the CLI.
+
+On Windows, expand **Automatic sign-in return on Windows** before choosing Google or Apple. Enabling it registers this copy of Afterglow for `rainmaker://` links for your Windows user. Skip this if you use another RainMaker app. Disable it before moving the project or changing Python installations. You can also run `python oasisd.py --register-handler` or `python oasisd.py --unregister-handler` using the same Python installation. Without automatic return, paste the complete return link into the masked field within 10 minutes. Apple sign-in is still unverified.
+
+**Terminal setup**
+
 1. Sign in once with your Oasis account.
    ```bash
    python oasis_probe.py login your-email@example.com
@@ -142,21 +148,19 @@ You can also follow the [interactive computer setup guide](https://ljohn2.github
    <details>
    <summary>Signing in with Google or Apple instead</summary>
 
-   Run `auth-url` and open the printed link in your browser:
+   In an interactive terminal, run `signin` (pass `google` or `apple` to jump straight to that provider):
    ```bash
-   python oasis_probe.py auth-url
+   python oasis_probe.py signin
    ```
-   Choose Google or Apple. Google sign-in has been tested. Apple sign-in is still unverified. If your browser asks to open another app, stay in the browser.
+   Afterglow opens the Oasis login page in your browser. Google sign-in has been tested. Apple sign-in is still unverified. If your browser asks to open another app, stay in the browser.
 
-   Copy the full return address starting with `rainmaker://`. If the browser hides it, open **Network** in the browser’s developer tools and check the last redirect.
+   Copy the full return address starting with `rainmaker://` and paste it into the hidden terminal prompt within 10 minutes. If the browser hides the return address, open **Network** in the browser’s developer tools and check the last redirect.
 
-   Save the address on one line in a plain text file named `callback.txt`. Put it one folder above the project folder. For example, if the project is in `Downloads/RGB-for-oasis`, save the file as `Downloads/callback.txt`.
-
-   Run this command from the project folder within 10 minutes of running `auth-url`. The `../` means one folder up.
+   In a non-interactive terminal where hidden input is unavailable, run `python oasis_probe.py auth-url`, save the `rainmaker://` return address on one line in `callback.txt` one folder above the project folder (for example, `Downloads/callback.txt` if the project is in `Downloads/RGB-for-oasis`), then run:
    ```bash
    python oasis_probe.py exchange ../callback.txt
    ```
-   Delete `callback.txt` after signing in. Keep the return address private.
+   Delete `callback.txt` after signing in and keep the return address private.
 
    </details>
 
@@ -173,7 +177,7 @@ You can also follow the [interactive computer setup guide](https://ljohn2.github
    ```bash
    python oasisd.py --host 127.0.0.1 --port 8765
    ```
-   Open `http://127.0.0.1:8765` on the computer running the bridge. This address works only on that computer. The bridge has no sign-in screen of its own, so keep it private. Leave the terminal running while you use the app. If you switch accounts with the CLI, restart the bridge.
+   Open `http://127.0.0.1:8765` on the computer running the bridge. This address works only on that computer. Sign-in and account settings are available only through a direct local connection. Leave the terminal running while you use the app. If you switch accounts with the CLI, restart the bridge.
 
    If your browser offers **Install app** or an install icon, use it on the local page to install Afterglow as a progressive web app (PWA). You can also bookmark the page to open it in a browser tab without installing anything. Both options require the bridge to be running.
 
@@ -221,6 +225,8 @@ You can also follow the [interactive computer setup guide](https://ljohn2.github
 │   └── gradlew / gradlew.bat # Gradle 9.6.0 wrapper
 ├── docs/                     # Protocol, API, architecture, and build documentation
 ├── web/                      # Installable PWA served by oasisd.py
+├── oasis_auth.py             # Local browser sign-in and callback checks
+├── oasis_windows.py          # Optional Windows link handling
 ├── oasisd.py                 # Local stdlib Python HTTP bridge + PWA host
 ├── oasis_probe.py            # Stdlib Python CLI for auth, probing, and control
 ├── LICENSE                   # MIT License

@@ -9,7 +9,19 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 
-class OasisApiException(val code: Int, message: String) : Exception(message)
+class OasisApiException(val code: Int, message: String, val errorCode: String? = null) : Exception(message)
+
+internal fun isRefreshSessionExpired(authMode: String, e: OasisApiException): Boolean {
+    if (e.code == 401 || e.code == 403) return true
+    if (authMode == "oauth" && e.code == 400) {
+        return if (e.errorCode != null) {
+            e.errorCode.equals("invalid_grant", ignoreCase = true)
+        } else {
+            e.message?.contains("invalid_grant", ignoreCase = true) == true
+        }
+    }
+    return false
+}
 
 internal class SessionChangedException : IllegalStateException("Session changed")
 
@@ -114,7 +126,7 @@ class OasisApi(private val store: TokenStore) {
                 requestJson("POST", "${OasisConstants.API_BASE}/login2", body = body.toString())
             }
         } catch (e: OasisApiException) {
-            if (e.code == 400 || e.code == 401 || e.code == 403) throw OasisApiException(401, "Session expired")
+            if (isRefreshSessionExpired(current.authMode, e)) throw OasisApiException(401, "Session expired")
             throw e
         }
         val obj = JSONObject(resp)
@@ -331,16 +343,18 @@ class OasisApi(private val store: TokenStore) {
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.use { BufferedReader(InputStreamReader(it)).readText() } ?: ""
             if (code !in 200..299) {
+                var errCode: String? = null
                 val msg = try {
                     val o = JSONObject(text)
+                    errCode = o.optString("error", "").ifBlank { null }
                     o.optString("description", "")
                         .ifBlank { o.optString("error_description", "") }
-                        .ifBlank { o.optString("error", "") }
+                        .ifBlank { errCode.orEmpty() }
                         .ifBlank { text }
                 } catch (_: Exception) {
                     text.ifBlank { "HTTP $code" }
                 }
-                throw OasisApiException(code, msg)
+                throw OasisApiException(code, msg, errCode)
             }
             text
         } finally {

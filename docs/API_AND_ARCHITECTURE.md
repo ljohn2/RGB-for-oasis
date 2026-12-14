@@ -146,6 +146,14 @@ When running `python oasisd.py` (default `http://127.0.0.1:8765`), the following
 | `POST` | `/api/all/set` | Updates all discovered lights |
 | `POST` | `/api/light/<id_or_index_or_name>/set` | Updates a single light |
 
+### Local sign-in
+
+The browser uses JSON POST requests under `/api/auth/` for status, password login, starting or cancelling OAuth, callback exchange, Windows integration and sign-out. These routes require a loopback listener and peer, a matching local Host and Origin, and a custom browser header. Forwarding and Tailscale headers are rejected. The Windows handoff uses a per-launch nonce instead of a browser Origin. Proxies must block these routes, especially if they rewrite headers.
+
+The bridge holds one pending verifier in memory for up to ten minutes. It checks the redirect and state before consuming a valid callback. The CLI uses its own pending file. Both share the same local session file. The optional Windows handler records the local destination, nonce and expiry under the current user's Afterglow registry key for the pending state. Windows passes the return URL as a process argument, which can be visible to local process monitoring tools. Use manual return if you prefer.
+
+These restrictions apply to sign-in. Keep the lighting API private.
+
 ### Example Request Bodies for `/set`
 ```json
 { "power": true, "brightness": 75, "kelvin": 2400 }

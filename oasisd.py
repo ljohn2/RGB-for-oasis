@@ -11,17 +11,25 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import mimetypes
 import os
+import socket
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
+
+import oasis_auth
+import oasis_windows
+import oasis_probe
+
 
 API_BASE = "https://0sb7eb48mj.execute-api.us-east-1.amazonaws.com/dev/v1"
 COGNITO_BASE = "https://applogin.heyoasis.com"
@@ -136,12 +144,24 @@ def _rgb_to_pwm(rgb: tuple[int, int, int], brightness_pct: int) -> tuple[float, 
     return out[0], out[1], out[2]
 
 
+def session_operation(method):
+    """Finish each poll or write under the account it started with."""
+    @functools.wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self._session_lock:
+            if not self.signed_in():
+                raise RuntimeError("Sign in on the bridge computer first.")
+            return method(self, *args, **kwargs)
+    return wrapped
+
+
 class OasisBridge:
     """Thread-safe RainMaker client with background polling and optimistic state."""
 
     def __init__(self, token_file: str = TOKEN_FILE) -> None:
         self._token_file = token_file
         self._lock = threading.RLock()
+        self._session_lock = threading.RLock()
         self._tokens: dict[str, Any] = self._load_tokens()
         self._lights: list[dict[str, Any]] = []
         self._pending: dict[str, dict[str, Any]] = {}  # node_id -> {values, expires_at}
@@ -154,7 +174,8 @@ class OasisBridge:
 
     def start(self) -> None:
         try:
-            self.refresh()
+            if self.signed_in():
+                self.refresh()
         except Exception as e:
             with self._lock:
                 self._last_error = str(e)
@@ -165,32 +186,25 @@ class OasisBridge:
 
     # -- token handling -------------------------------------------------
 
+    def signed_in(self):
+        with self._lock:
+            return bool(self._tokens)
+
+    def change_login(self, tokens):
+        with self._session_lock, self._lock:
+            oasis_probe.commit_session(self._token_file, self._tokens or None, tokens)
+            self._tokens = tokens or {}
+            self._lights.clear()
+            self._pending.clear()
+            self._color_state.clear()
+            self._last_error = self._last_rtt_ms = None
+            self._updated_at = 0
+
     def _load_tokens(self) -> dict[str, Any]:
         if not os.path.isfile(self._token_file):
-            raise RuntimeError(
-                f"No tokens at {self._token_file}. Run: python oasis_probe.py login <email>"
-            )
+            return {}
         with open(self._token_file, encoding="utf-8") as f:
             return json.load(f)
-
-    def _save_tokens(self) -> None:
-        os.makedirs(os.path.dirname(self._token_file), exist_ok=True)
-        with open(self._token_file, "w", encoding="utf-8") as f:
-            json.dump(self._tokens, f, indent=2)
-
-    @staticmethod
-    def _same_session(a: dict[str, Any], b: dict[str, Any]) -> bool:
-        sid_a, sid_b = a.get("session_id"), b.get("session_id")
-        if sid_a or sid_b:
-            return sid_a == sid_b
-        return (
-            a.get("auth_mode") == b.get("auth_mode")
-            and a.get("username") == b.get("username")
-            and (
-                (a.get("refresh_token") and a.get("refresh_token") == b.get("refresh_token"))
-                or (a.get("access_token") and a.get("access_token") == b.get("access_token"))
-            )
-        )
 
     def _read_disk_tokens(self) -> dict[str, Any] | None:
         if not os.path.isfile(self._token_file):
@@ -202,19 +216,9 @@ class OasisBridge:
         except Exception:
             return None
 
-    @staticmethod
-    def _valid_access_token(payload: Any) -> str:
-        if not isinstance(payload, dict):
-            return ""
-        for key in ("access_token", "accesstoken"):
-            tok = payload.get(key)
-            if isinstance(tok, str) and tok and not any(ch.isspace() or ord(ch) < 32 for ch in tok):
-                return tok
-        return ""
-
     def _refresh_tokens(self) -> None:
         disk = self._read_disk_tokens()
-        if disk is not None and not self._same_session(self._tokens, disk):
+        if disk is None or not oasis_probe._same_session(self._tokens, disk):
             raise RuntimeError("Session changed; restart oasisd to use the new login")
         rt = self._tokens.get("refresh_token")
         if not rt:
@@ -235,26 +239,16 @@ class OasisBridge:
                     "refresh_token": rt,
                 },
             )
-        if not self._valid_access_token(resp):
+        if not oasis_probe._extract_access_token(resp):
             raise RuntimeError("Token refresh did not return an access token")
-        latest_disk = self._read_disk_tokens()
-        if latest_disk is not None and not self._same_session(self._tokens, latest_disk):
-            raise RuntimeError("Session changed; restart oasisd to use the new login")
-        for src, dst in (
-            ("access_token", "access_token"),
-            ("accesstoken", "access_token"),
-            ("id_token", "id_token"),
-            ("idtoken", "id_token"),
-            ("refresh_token", "refresh_token"),
-            ("refreshtoken", "refresh_token"),
-        ):
-            if resp.get(src):
-                self._tokens[dst] = resp[src]
-        self._tokens["obtained"] = time.time()
-        self._save_tokens()
+        refreshed = oasis_probe._normalize_tokens(resp, self._tokens)
+        oasis_probe.commit_session(self._token_file, self._tokens, refreshed)
+        self._tokens = refreshed
 
     def _api(self, method: str, path: str, payload: Any = None) -> Any:
         with self._lock:
+            if not oasis_probe._same_session(self._tokens, self._read_disk_tokens() or {}):
+                raise RuntimeError("Session changed; restart oasisd to use the new login")
             if time.time() - self._tokens.get("obtained", 0) > 3000:
                 self._refresh_tokens()
             preferred = self._tokens.get("token_field", "access_token")
@@ -280,12 +274,15 @@ class OasisBridge:
 
     def _poll_loop(self) -> None:
         while not self._stop.wait(POLL_INTERVAL_S):
+            if not self.signed_in():
+                continue
             try:
                 self.refresh()
             except Exception as e:
                 with self._lock:
                     self._last_error = str(e)
 
+    @session_operation
     def refresh(self) -> list[dict[str, Any]]:
         t0 = time.time()
         data = self._api("GET", "/user/nodes?node_details=true")
@@ -372,6 +369,7 @@ class OasisBridge:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             return {
+                "signedIn": bool(self._tokens),
                 "ok": self._last_error is None,
                 "error": self._last_error,
                 "updated_at": self._updated_at,
@@ -455,6 +453,7 @@ class OasisBridge:
             "expires_at": now + OPTIMISTIC_TTL_S,
         }
 
+    @session_operation
     def set_one(self, target: str, body: dict[str, Any]) -> dict[str, Any]:
         cmd = self._normalize_cmd(body)
         with self._lock:
@@ -482,6 +481,7 @@ class OasisBridge:
             snap = self.snapshot()
         return {"ok": True, "ack_ms": ack_ms, "response": resp, "state": snap}
 
+    @session_operation
     def set_all(self, body: dict[str, Any]) -> dict[str, Any]:
         cmd = self._normalize_cmd(body)
         with self._lock:
@@ -503,9 +503,42 @@ class OasisBridge:
 
 
 def make_handler(bridge: OasisBridge):
+    auth = oasis_auth.LocalAuth(bridge)
+
     class Handler(BaseHTTPRequestHandler):
-        def log_message(self, fmt: str, *args: Any) -> None:
-            print(f"[{time.strftime('%H:%M:%S')}] {self.address_string()} {fmt % args}", flush=True)
+        local_auth = auth
+
+        def log_message(self, fmt, *args):
+            # Never include request targets, which may contain private URLs.
+            pass
+
+        def end_headers(self):
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            super().end_headers()
+
+        def _auth(self, action):
+            port = self.server.server_port
+            if not oasis_auth.local_request(
+                self.client_address[0], self.server.server_address[0], port,
+                self.headers, native=action == "handoff"
+            ):
+                return self._send_json(403, {"error": "Local sign-in only."})
+            try:
+                if len(self.headers.get_all("Content-Length", [])) != 1:
+                    raise ValueError()
+                if not 0 < int(self.headers["Content-Length"]) <= 16384:
+                    raise ValueError()
+                body = self._read_json()
+                if not isinstance(body, dict):
+                    raise ValueError()
+                result = auth.handle(action, body, port, self.headers.get("X-Afterglow-Nonce"),
+                                     self.server.server_address[0])
+            except PermissionError:
+                return self._send_json(403, {"error": "Access denied."})
+            except Exception:
+                return self._send_json(400, {"error": "Request failed. Check your details or start sign-in again."})
+            self._send_json(200, result)
 
         def _send_json(self, code: int, obj: Any) -> None:
             raw = json.dumps(obj).encode("utf-8")
@@ -544,6 +577,8 @@ def make_handler(bridge: OasisBridge):
                 return self._send_file("index.html", "text/html; charset=utf-8")
             if path == "/manifest.webmanifest":
                 return self._send_file("manifest.webmanifest", "application/manifest+json; charset=utf-8")
+            if path == "/signin.js":
+                return self._send_file("signin.js", "application/javascript; charset=utf-8")
             if path == "/sw.js":
                 return self._send_file("sw.js", "application/javascript; charset=utf-8")
             if path == "/icon.svg":
@@ -556,6 +591,8 @@ def make_handler(bridge: OasisBridge):
 
         def do_POST(self) -> None:
             path = urllib.parse.urlparse(self.path).path
+            if path.startswith("/api/auth/"):
+                return self._auth(path[len("/api/auth/"):])
             try:
                 body = self._read_json()
                 if path == "/api/refresh":
@@ -588,12 +625,39 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Afterglow local bridge + PWA server")
     parser.add_argument("--host", default=os.environ.get("OASIS_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("OASIS_PORT", "8765")))
+    parser.add_argument("--no-browser", action="store_true", help="Run without opening a browser")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--register-handler", action="store_true")
+    actions.add_argument("--unregister-handler", action="store_true")
+    actions.add_argument("--callback", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.callback is not None:
+        try:
+            oasis_windows.forward(args.callback)
+        except Exception:
+            parser.exit(1, "No matching Afterglow sign-in.\n")
+        return
+    if args.register_handler or args.unregister_handler:
+        try:
+            oasis_windows.configure(args.register_handler)
+        except (RuntimeError, OSError):
+            parser.exit(1, "Cannot safely change the Windows handler.\n")
+        print("Afterglow handler enabled." if args.register_handler else "Afterglow handler removed.")
+        return
 
     bridge = OasisBridge()
+    class IPv6Server(ThreadingHTTPServer):
+        address_family = socket.AF_INET6
+
+    server_type = IPv6Server if ":" in args.host else ThreadingHTTPServer
+    server = server_type((args.host, args.port), make_handler(bridge))
     bridge.start()
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(bridge))
-    print(f"oasisd listening on http://{args.host}:{args.port} (Ctrl+C to stop)", flush=True)
+    host = server.server_address[0]
+    address = f"[{host}]" if ":" in host else host
+    url = f"http://{address}:{server.server_port}"
+    print(f"oasisd listening on {url} (Ctrl+C to stop)", flush=True)
+    if not args.no_browser and host in ("127.0.0.1", "::1"):
+        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -601,6 +665,7 @@ def main() -> None:
     finally:
         bridge.stop()
         server.server_close()
+        server.RequestHandlerClass.local_auth.cancel()
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Unit tests for oasis_probe.py and oasisd.py guardrails and OAuth handling."""
 
 import contextlib
+import warnings
 import io
 import os
 import tempfile
@@ -186,6 +187,79 @@ class OasisOAuthAndSessionTests(unittest.TestCase):
                 bridge._api("PUT", "/user/nodes/params", [{"node_id": "old-node"}])
         mock_http.assert_not_called()
         self.assertEqual(oasis_probe.load(oasis_probe.TOKEN_F)["access_token"], "new_login")
+
+    def test_interactive_signin_uses_hidden_prompt_without_writing_state_file(self):
+        with self.assertRaises(ValueError):
+            oasis_probe.signin("unknown", open_browser=False)
+
+        opened = []
+
+        def fake_open(url):
+            opened.append(url)
+            return True
+
+        def fake_prompt(_prompt):
+            state = oasis_probe.urllib.parse.parse_qs(oasis_probe.urllib.parse.urlparse(opened[-1]).query)["state"][0]
+            return f"{oasis_probe.REDIRECT}?code=cli-code&state={state}"
+
+        with patch.object(oasis_probe.webbrowser, "open", side_effect=fake_open), patch.object(
+            oasis_probe.getpass, "getpass", side_effect=fake_prompt
+        ), patch.object(
+            oasis_probe, "post_form", return_value={"access_token": "cli-tok", "refresh_token": "cli-rt"}
+        ) as mock_post, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            oasis_probe.signin("google")
+
+        self.assertNotIn(opened[0], err.getvalue())
+
+        self.assertEqual(len(opened), 1)
+        self.assertIn("identity_provider=Google", opened[0])
+        self.assertFalse(os.path.exists(oasis_probe.STATE_F))
+        mock_post.assert_called_once()
+        saved = oasis_probe.load(oasis_probe.TOKEN_F)
+        self.assertEqual(saved["access_token"], "cli-tok")
+        self.assertEqual(saved["auth_mode"], "oauth")
+
+    def test_signin_keeps_newer_session_and_respects_logout(self):
+        pending, url = oasis_probe.begin_oauth()
+        callback = f"{oasis_probe.REDIRECT}?code=example&state={pending['state']}"
+        old = {"session_id": "before", "access_token": "a"}
+        newer = {"session_id": "after", "access_token": "b"}
+        for before, after in [(None, newer), (old, newer), (old, None)]:
+            with self.subTest(before=before, after=after):
+                if before:
+                    oasis_probe.save(oasis_probe.TOKEN_F, before)
+
+                def finish_elsewhere(*args):
+                    oasis_probe.commit_session(oasis_probe.TOKEN_F, before, after)
+                    return {"access_token": "late"}
+
+                with patch.object(oasis_probe, "begin_oauth", return_value=(pending, url)), \
+                     patch.object(oasis_probe.getpass, "getpass", return_value=callback), \
+                     patch.object(oasis_probe, "post_form", side_effect=finish_elsewhere), \
+                     contextlib.redirect_stderr(io.StringIO()), self.assertRaisesRegex(RuntimeError, "Session changed"):
+                    oasis_probe.signin(open_browser=False)
+                self.assertEqual(oasis_probe.read_session(oasis_probe.TOKEN_F), after)
+
+    def test_signin_refuses_visible_input_before_reading(self):
+        def fallback(prompt):
+            warnings.warn("Echo enabled", oasis_probe.getpass.GetPassWarning)
+            self.fail("The fallback must not read the return URL")
+
+        with patch.object(oasis_probe.getpass, "getpass", side_effect=fallback), \
+             contextlib.redirect_stderr(io.StringIO()), self.assertRaisesRegex(RuntimeError, "Hidden input"):
+            oasis_probe.signin(open_browser=False)
+        self.assertFalse(os.path.exists(oasis_probe.TOKEN_F))
+
+    def test_signin_fallback_on_browser_failure(self):
+        for outcome in (False, oasis_probe.webbrowser.Error("launch failed"), OSError("no browser")):
+            with self.subTest(outcome=outcome), \
+                 patch.object(oasis_probe.webbrowser, "open", side_effect=[outcome]) as launch, \
+                 patch.object(oasis_probe.getpass, "getpass", return_value=""), \
+                 contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaisesRegex(RuntimeError, "cancelled"):
+                oasis_probe.signin("apple")
+            url = launch.call_args.args[0]
+            self.assertIn("identity_provider=SignInWithApple", url)
+            self.assertEqual(err.getvalue().count(url), 1)
 
 
 if __name__ == "__main__":

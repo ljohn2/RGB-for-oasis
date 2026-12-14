@@ -233,6 +233,19 @@
     padding: 32px 12px;
     font-size: 14px;
   }
+  [hidden] { display: none !important }
+  #signin h2 { font-size: 22px; margin: 0 0 6px }
+  #signin p, #integration p { color: var(--muted); font-size: 14px }
+  #signin input, #signin button, #integration button {
+    display: block; width: 100%; border: 1px solid var(--border); border-radius: 12px;
+    color: var(--fg); background: var(--bg); margin: 8px 0 12px;
+    padding: 12px; font: inherit; min-height: 46px;
+  }
+  #signin button, #integration button { cursor: pointer; font-weight: 600 }
+  #signin button[type=submit] { background: var(--accent); color: #241305 }
+  #signin summary, #integration summary { cursor: pointer; padding: 10px 0 }
+  #signin button:disabled { opacity: .55 }
+  #signout { margin: 12px auto; min-height: 44px }
 </style>
 </head>
 <body>
@@ -248,6 +261,35 @@
 
   <div class="banner" id="errorBanner"></div>
 
+  <section class="card" id="signin" hidden>
+    <h2>Sign in to Afterglow</h2>
+    <p>Use your existing Oasis account. Afterglow saves your session on this computer in a plain text file shared with the Python tools.</p>
+    <div id="choices">
+      <button id="Google">Continue with Google</button>
+      <button id="SignInWithApple">Continue with Apple</button>
+      <details>
+        <summary>Sign in with email</summary>
+        <form id="emailForm">
+          <label>Email<input id="email" autocomplete="username" type="email" required></label>
+          <label>Password<input id="password" autocomplete="current-password" type="password" required></label>
+          <button type="submit">Sign in</button>
+        </form>
+      </details>
+    </div>
+    <form id="returnForm" hidden autocomplete="off">
+      <p id="instructions"></p>
+      <a id="providerLink" target="_blank" rel="noopener noreferrer">Open Oasis sign-in again</a>
+      <p>To finish manually, paste the full rainmaker:// return link within 10 minutes. If your browser hides it, look for the last redirect in the Network tab of developer tools.</p>
+      <label>Return link<input id="returnUrl" type="password" autocomplete="off" required maxlength="8192"></label>
+      <button type="submit">Finish sign-in</button>
+      <button type="button" id="cancelLogin">Cancel</button>
+    </form>
+  </section>
+  <details id="integration" class="card" hidden>
+    <summary>Automatic sign-in return on Windows</summary>
+    <p id="handlerInfo"></p>
+    <button id="handlerBtn"></button>
+  </details>
   <section class="card master" id="masterCard" style="display:none">
     <div class="row">
       <div class="orb" id="masterOrb"></div>
@@ -271,6 +313,7 @@
     <div class="colors" id="masterColors"></div>
   </section>
 
+  <button class="icon-btn" id="signout" hidden>Sign out</button>
   <div id="cards"><div class="empty">Loading lights...</div></div>
 </div>
 
@@ -333,6 +376,10 @@ function showError(msg) {
 async function apiJson(url, opts) {
   const r = await fetch(url, opts);
   const data = await r.json().catch(() => ({}));
+  if (url === "/api/lights" && data.signedIn === false) {
+    location.reload();
+    throw new Error("Signed out");
+  }
   if (!r.ok || data.ok === false) {
     throw new Error(data.error || `HTTP ${r.status}`);
   }
@@ -494,15 +541,15 @@ function buildCardsIfNeeded() {
 
   root.innerHTML = state.lights
     .map(
-      (l) => `
-    <section class="card" data-id="${l.id}">
+      () => `
+    <section class="card">
       <div class="row">
         <div class="orb"></div>
         <div class="meta">
           <div class="name"></div>
           <div class="state"></div>
         </div>
-        <button class="toggle" type="button" aria-label="Toggle ${l.name}"></button>
+        <button class="toggle" type="button" aria-label="Toggle light"></button>
       </div>
       <div class="sliders">
         <div class="sl">
@@ -525,8 +572,8 @@ function buildCardsIfNeeded() {
     )
     .join("");
 
-  root.querySelectorAll(".card").forEach((card) => {
-    const id = card.dataset.id;
+  root.querySelectorAll(".card").forEach((card, index) => {
+    const id = card.dataset.id = state.lights[index].id;
     const find = () => state.lights.find((x) => x.id === id);
 
     card.querySelector(".toggle").onclick = () => {
@@ -614,6 +661,7 @@ function renderCards() {
     const activeColor = l.mode === "color" ? l.color : null;
     setOrb(card.querySelector(".orb"), l.power, l.brightness, l.kelvin, activeColor);
     card.querySelector(".name").textContent = l.name;
+    card.querySelector(".toggle").setAttribute("aria-label", "Toggle " + l.name);
     card.querySelector(".toggle").className = "toggle" + (l.power ? " on" : "");
 
     const pills = [];
@@ -693,10 +741,7 @@ if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 
-poll(false);
-setInterval(() => {
-  if (!document.hidden && state.dragging.size === 0) poll(false);
-}, 5000);
 </script>
+<script src="/signin.js"></script>
 </body>
 </html>

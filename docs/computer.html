@@ -42,19 +42,19 @@
       </div>
       <div>
         <h3>1. Open the project folder</h3>
-        <p>Extract the ZIP (or run <code>git clone https://github.com/ljohn2/RGB-for-oasis.git</code>) and open a terminal in the folder containing <code>oasis_probe.py</code> and <code>oasisd.py</code>. Keep the <code>web</code> folder alongside them. Check your Python version.</p>
+        <p>Extract the ZIP (or run <code>git clone https://github.com/ljohn2/RGB-for-oasis.git</code>) and open a terminal in the folder containing <code>oasis_probe.py</code> and <code>oasisd.py</code>. Keep all the Python files and the <code>web</code> folder together. Check your Python version.</p>
         <pre><code>python --version</code></pre>
-        <h3>2. Sign in with your Oasis account</h3>
+        <h3>2. Choose how to sign in</h3>
+        <p>For the web app, <a href="#pwa">start the bridge</a> and sign in through your browser. If you prefer the terminal, follow the steps below. Both tools share the same session.</p>
         <p>Replace the example email with yours. Enter your password when prompted. It stays hidden as you type.</p>
         <pre><code>python oasis_probe.py login you@example.com</code></pre>
         <details>
           <summary>Using Google or Apple instead?</summary>
-          <p>Run this command and open the link it prints in your browser.</p>
-          <pre><code>python oasis_probe.py auth-url</code></pre>
-          <p>Choose Google or Apple. Google sign-in has been tested. Apple sign-in is still unverified. If your browser asks to open another app, stay in the browser.</p>
-          <p>Copy the full return address starting with <code>rainmaker://</code>. If the browser hides it, open <strong>Network</strong> in the browser’s developer tools and check the last redirect.</p>
-          <p>Save the address on one line in a plain text file named <code>callback.txt</code>. Put it one folder above the project folder. For example, if the project is in <code>Downloads/RGB-for-oasis</code>, save the file as <code>Downloads/callback.txt</code>.</p>
-          <p>Run this command from the project folder within 10 minutes of running <code>auth-url</code>. The <code>../</code> means one folder up.</p>
+          <p>In an interactive terminal, run this command (you can also pass <code>google</code> or <code>apple</code> to jump straight to that provider).</p>
+          <pre><code>python oasis_probe.py signin</code></pre>
+          <p>Afterglow opens the Oasis login page in your browser. Google sign-in has been tested. Apple sign-in is still unverified. If your browser asks to open another app, stay in the browser.</p>
+          <p>Copy the full return address starting with <code>rainmaker://</code> and paste it into the hidden prompt within 10 minutes. If the browser hides it, open <strong>Network</strong> in the browser’s developer tools and check the last redirect.</p>
+          <p>If hidden input isn’t available in your terminal, run <code>python oasis_probe.py auth-url</code>, save the return address on one line in <code>callback.txt</code> one folder above the project folder (for example, <code>Downloads/callback.txt</code> if the project is in <code>Downloads/RGB-for-oasis</code>), and run:</p>
           <pre><code>python oasis_probe.py exchange ../callback.txt</code></pre>
           <p>Delete <code>callback.txt</code> after signing in. Keep the return address private.</p>
         </details>
@@ -70,15 +70,23 @@
       </div>
       <div>
         <h3>Start the local bridge</h3>
-        <p>After <a href="#setup">signing in</a>, run this command in the project folder. The bridge serves the web app and sends your changes to Oasis.</p>
+        <p>Run this command in the project folder. The bridge serves the web app and sends your changes to Oasis.</p>
         <pre><code>python oasisd.py --host 127.0.0.1 --port 8765</code></pre>
-        <p>Open <a href="http://127.0.0.1:8765/" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8765/ ↗</a> on that computer. Leave the terminal running while you use the app. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop it.</p>
+        <p>The dashboard opens automatically if you’re already signed in. Otherwise, choose email, Google or Apple. Signing out also signs out the Python tools on this computer.</p>
+        <details>
+          <summary>Return automatically on Windows</summary>
+          <p>Before choosing Google or Apple, expand <strong>Automatic sign-in return on Windows</strong> and enable it. This registers Afterglow for rainmaker:// links for your Windows user. Skip it if you use another RainMaker app. Disable it in the same menu before moving the project or changing Python installations.</p>
+          <p>To remove the registration from the terminal, use the same Python installation and project folder.</p>
+          <pre><code>python oasisd.py --unregister-handler</code></pre>
+        </details>
+        <p>For a manual return, paste the complete rainmaker:// link into the masked field within 10 minutes. If your browser hides the link, check the last redirect in the Network tab of developer tools.</p>
+        <p>If your browser doesn’t open, visit <a href="http://127.0.0.1:8765/" target="_blank" rel="noopener noreferrer">http://127.0.0.1:8765/ ↗</a> on that computer. Leave the terminal running while you use the app. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop it.</p>
         <h3>Install it for quicker access</h3>
         <p>If your browser offers <strong>Install app</strong> or an install icon, use it on the local page to install Afterglow as a progressive web app (PWA). You can also bookmark the page to open it in a browser tab without installing anything. Both options require the bridge to be running.</p>
         <p>After restarting your computer, run the bridge command again.</p>
         <details>
           <summary>Why won’t the page open on my phone?</summary>
-          <p>The address points back to the device you’re using. The bridge has no sign-in screen of its own, so keep it private. For Android, <a href="./#install">install the standalone app</a> to control the lights without a computer.</p>
+          <p>The address points back to the device you’re using. Sign-in is local to the computer running the bridge. Keep the bridge private because anyone who can reach it can control your lights after you sign in. For Android, <a href="./#install">install the standalone app</a> to control the lights without a computer.</p>
         </details>
         <details>
           <summary>The page opens but my lights are missing</summary>

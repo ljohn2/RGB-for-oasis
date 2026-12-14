@@ -1,5 +1,6 @@
 # Oasis Phase-0 probe: RainMaker cloud via Cognito PKCE (Google sign-in). Stdlib only.
 # Subcommands:
+#   signin [google|apple]
 #   auth-url
 #   exchange <redirect_url_or_file>
 #   probe
@@ -11,10 +12,13 @@ import json
 import os
 import secrets
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import warnings
+import webbrowser
 
 HOST = "https://applogin.heyoasis.com"
 CLIENT = "20hc2tbnm5cqipo83tq7fr6lt1"
@@ -124,6 +128,48 @@ def _same_session(a, b):
     )
 
 
+def read_session(path):
+    try:
+        return load(path)
+    except FileNotFoundError:
+        return None
+
+
+def commit_session(path, expected, tokens):
+    """Compare and update under one short process lock shared with the bridge."""
+    path = os.path.abspath(path)
+    directory = os.path.dirname(path)
+    os.makedirs(directory, exist_ok=True)
+    # A separate file keeps the lock stable across token replacement and logout.
+    # Closing it releases the OS lock, including if a process exits unexpectedly.
+    with open(path + ".lock", "a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        current = read_session(path)
+        if current != expected and not (
+            current and expected and _same_session(current, expected)
+        ):
+            raise RuntimeError("Session changed. The newer session was left untouched.")
+        if tokens is None:
+            if current is not None:
+                os.remove(path)
+            return
+        # Readers should see either a complete old file or a complete new one.
+        fd, name = tempfile.mkstemp(dir=directory)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as tmp:
+                json.dump(tokens, tmp, indent=2)
+            os.replace(name, path)
+        except BaseException:
+            os.remove(name)
+            raise
+
+
 def _clear_state_file(expected_state=None):
     if expected_state is not None:
         try:
@@ -138,11 +184,17 @@ def _clear_state_file(expected_state=None):
         pass
 
 
+class OAuthRejected(RuntimeError):
+    """The current login expired, is incomplete or was rejected by the provider."""
+
+
 def parse_oauth_callback(redirect_url, expected_state):
     """Validate an OAuth redirect URL strictly against REDIRECT and expected_state."""
     if not expected_state:
         raise RuntimeError("No pending OAuth state.")
     raw = (redirect_url or "").strip()
+    if "#" in raw or any(ord(ch) < 32 for ch in raw):
+        raise RuntimeError("Invalid OAuth callback.")
     parsed = urllib.parse.urlparse(raw)
     if raw.split("?", 1)[0] != REDIRECT or parsed.fragment:
         raise RuntimeError("Callback URL does not match the expected Oasis redirect URI.")
@@ -160,20 +212,26 @@ def parse_oauth_callback(redirect_url, expected_state):
     err = params.get("error")
     if code is not None and err is not None:
         raise RuntimeError("Callback URL contains both code and error.")
-    if err:
-        _clear_state_file(expected_state)
+    if err is not None:
         if err == "access_denied":
-            raise RuntimeError("OAuth sign-in was cancelled.")
-        raise RuntimeError("OAuth sign-in failed. Please try again.")
+            raise OAuthRejected("OAuth sign-in was cancelled.")
+        raise OAuthRejected("OAuth sign-in failed. Please try again.")
     if not code or any(ch.isspace() or ord(ch) < 32 for ch in code):
         raise RuntimeError("Callback URL did not contain a valid authorization code.")
     return code
 
 
 def login_password(email, password=None):
+    previous = read_session(TOKEN_F)
     if password is None:
         print("Afterglow is independent of Oasis and Mixtiles. Sign-in sends your credentials to the Oasis cloud.", file=sys.stderr)
         password = getpass.getpass(f"Oasis password for {email}: ")
+    d = password_tokens(email, password)
+    commit_session(TOKEN_F, previous, d)
+    print("tokens saved (password mode):", sorted(k for k in d if k.endswith("token")))
+
+
+def password_tokens(email, password):
     r = post_json(API + "/login2", {"user_name": email, "password": password})
     if not _extract_access_token(r):
         raise RuntimeError("Login did not return an access token.")
@@ -181,8 +239,7 @@ def login_password(email, password=None):
     d["auth_mode"] = "password"
     d["username"] = email
     d["session_id"] = secrets.token_hex(16)
-    save(TOKEN_F, d)
-    print("tokens saved (password mode):", sorted(k for k in d if k.endswith("token")))
+    return d
 
 
 def tokens():
@@ -205,16 +262,13 @@ def tokens():
             )
         if not _extract_access_token(r):
             raise RuntimeError("Token refresh did not return an access token.")
-        if os.path.isfile(TOKEN_F):
-            latest = load(TOKEN_F)
-            if isinstance(latest, dict) and not _same_session(d, latest):
-                raise RuntimeError("Session changed during token refresh.")
-        d = _normalize_tokens(r, d)
-        save(TOKEN_F, d)
+        refreshed = _normalize_tokens(r, d)
+        commit_session(TOKEN_F, d, refreshed)
+        d = refreshed
     return d
 
 
-def auth_url():
+def begin_oauth(provider=None):
     ver = base64.urlsafe_b64encode(secrets.token_bytes(48)).decode().rstrip("=")
     chal = (
         base64.urlsafe_b64encode(hashlib.sha256(ver.encode()).digest())
@@ -222,7 +276,7 @@ def auth_url():
         .rstrip("=")
     )
     st = secrets.token_urlsafe(24)
-    save(STATE_F, {"verifier": ver, "state": st, "created": time.time()})
+    pending = {"verifier": ver, "state": st, "created": time.time()}
     q = {
         "response_type": "code",
         "client_id": CLIENT,
@@ -232,7 +286,62 @@ def auth_url():
         "code_challenge": chal,
         "code_challenge_method": "S256",
     }
-    print(HOST + "/oauth2/authorize?" + urllib.parse.urlencode(q))
+    if provider:
+        if provider not in ("Google", "SignInWithApple"):
+            raise ValueError("Unknown sign-in provider")
+        q["identity_provider"] = provider
+    return pending, HOST + "/oauth2/authorize?" + urllib.parse.urlencode(q)
+
+
+def auth_url():
+    pending, url = begin_oauth()
+    save(STATE_F, pending)
+    print(url)
+
+
+def signin(provider=None, open_browser=True):
+    """Interactive browser sign-in with in-memory PKCE and a hidden callback prompt."""
+    mapped = None
+    if provider:
+        key = provider.strip().lower()
+        mapped = {
+            "google": "Google",
+            "apple": "SignInWithApple",
+            "signinwithapple": "SignInWithApple",
+        }.get(key)
+        if not mapped:
+            raise ValueError("Provider must be 'google' or 'apple'.")
+    previous = read_session(TOKEN_F)
+    pending, url = begin_oauth(mapped)
+    print(
+        "Afterglow is independent of Oasis and Mixtiles. Sign-in opens the Oasis login page in your browser.",
+        file=sys.stderr,
+    )
+    try:
+        opened = open_browser and webbrowser.open(url)
+    except Exception:
+        # Browser backends can raise platform-specific errors containing the URL.
+        opened = False
+    if not opened:
+        print(f"Open this link in your browser:\n{url}\n", file=sys.stderr)
+    try:
+        with warnings.catch_warnings():
+            # getpass warns before falling back to a visible read. Stop before that read.
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            redirect_url = getpass.getpass("Paste the rainmaker:// return URL (input hidden): ").strip()
+    except (getpass.GetPassWarning, OSError):
+        raise RuntimeError("Hidden input unavailable. Run signin in an interactive terminal.") from None
+    except (KeyboardInterrupt, EOFError):
+        raise RuntimeError("Sign-in cancelled.") from None
+    if not redirect_url:
+        raise RuntimeError("Sign-in cancelled.")
+    code = validate_pending(pending, redirect_url)
+    try:
+        d = exchange_tokens(code, pending["verifier"])
+    except (RuntimeError, OSError, ValueError):
+        raise RuntimeError("Could not complete sign-in. Run signin again.") from None
+    commit_session(TOKEN_F, previous, d)
+    print("tokens saved:", sorted(k for k in d if k.endswith("token")))
 
 
 def exchange(url_or_file):
@@ -248,17 +357,42 @@ def exchange(url_or_file):
     if not os.path.isfile(STATE_F):
         raise RuntimeError("No pending OAuth login found. Run auth-url first.")
     st = load(STATE_F)
-    created = st.get("created", 0)
-    if not isinstance(created, (int, float)) or created <= 0 or time.time() - created > PKCE_TTL_S:
-        _clear_state_file()
-        raise RuntimeError("Pending OAuth login expired. Run auth-url again.")
+    try:
+        code = validate_pending(st, redirect_url)
+    except OAuthRejected:
+        _clear_state_file(expected_state=st.get("state"))
+        raise
+    # Two CLI processes may have read the same file before either exchanged it.
+    # Claim this specific login without blocking a newer auth-url or its exchange.
+    digest = hashlib.sha256(st["state"].encode()).hexdigest()
+    claim = f"{STATE_F}.{digest}.lock"
+    try:
+        with open(claim, "x"):
+            pass
+    except FileExistsError:
+        raise RuntimeError("This sign-in is already being processed.") from None
+    try:
+        if not os.path.isfile(STATE_F) or load(STATE_F).get("state") != st["state"]:
+            raise RuntimeError("Sign-in changed. Use the latest return link.")
+        previous = read_session(TOKEN_F)
+        d = exchange_tokens(code, st["verifier"])
+        commit_session(TOKEN_F, previous, d)
+        _clear_state_file(expected_state=st["state"])
+        print("tokens saved:", sorted(k for k in d if k.endswith("token")))
+    finally:
+        os.remove(claim)
 
-    code = parse_oauth_callback(redirect_url, st.get("state", ""))
-    verifier = st.get("verifier", "")
-    if not verifier:
-        _clear_state_file()
-        raise RuntimeError("Pending OAuth state is incomplete. Run auth-url again.")
 
+def validate_pending(st, redirect_url):
+    created = st.get("created")
+    if not isinstance(created, (int, float)) or not 0 <= time.time() - created < PKCE_TTL_S:
+        raise OAuthRejected("Pending OAuth login expired. Run auth-url again.")
+    if not st.get("verifier") or not st.get("state"):
+        raise OAuthRejected("Pending OAuth state is incomplete. Run auth-url again.")
+    return parse_oauth_callback(redirect_url, st["state"])
+
+
+def exchange_tokens(code, verifier):
     r = post_form(
         HOST + "/oauth2/token",
         {
@@ -274,9 +408,7 @@ def exchange(url_or_file):
     d = _normalize_tokens(r)
     d["auth_mode"] = "oauth"
     d["session_id"] = secrets.token_hex(16)
-    save(TOKEN_F, d)
-    _clear_state_file(expected_state=st.get("state"))
-    print("tokens saved:", sorted(k for k in d if k.endswith("token")))
+    return d
 
 
 def _auth_candidates(tok_dict):
@@ -367,8 +499,7 @@ def probe():
             ns = fetch_nodes(hdr)
             print(f"Auth succeeded with: {label}")
             if label in ("access_token", "id_token") and td.get("token_field") != label:
-                td["token_field"] = label
-                save(TOKEN_F, td)
+                commit_session(TOKEN_F, td, {**td, "token_field": label})
             break
         except RuntimeError as e:
             last_err = e
@@ -479,12 +610,17 @@ def set_param(which, name, val):
 def main():
     if len(sys.argv) < 2:
         print(
-            "Usage: oasis_probe.py <login <email> | auth-url | exchange <url_or_file> | probe | set <idx|name> <Power|Brightness|CCT> <val>>"
+            "Usage: oasis_probe.py <login <email> | signin [google|apple] | auth-url | exchange <url_or_file> | probe | set <idx|name> <Power|Brightness|CCT> <val>>"
         )
         sys.exit(2)
     cmd = sys.argv[1]
     if cmd == "login" and len(sys.argv) >= 3:
         login_password(sys.argv[2])
+    elif cmd == "signin":
+        try:
+            signin(sys.argv[2] if len(sys.argv) >= 3 else None)
+        except (RuntimeError, ValueError) as exc:
+            sys.exit(str(exc))
     elif cmd == "auth-url":
         auth_url()
     elif cmd == "exchange" and len(sys.argv) >= 3:
