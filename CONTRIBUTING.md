@@ -27,7 +27,7 @@ If you propose a command, tell us which models support it, what it should do and
 
 ## Submitting a pull request
 
-Keep each pull request focused on one change. Explain what users will notice, how you tested it and what you couldn’t verify.
+Keep each pull request focused on one change. Explain what users will notice, how you tested it and what you couldn't verify.
 
 For Android builds, follow the [build guide](docs/BUILDING_ANDROID.md). If you change how the cloud client or bridge works, update the [API guide](docs/API_AND_ARCHITECTURE.md).
 

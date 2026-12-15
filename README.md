@@ -154,7 +154,7 @@ On Windows, expand **Automatic sign-in return on Windows** before choosing Googl
    ```
    Afterglow opens the Oasis login page in your browser. Google sign-in has been tested. Apple sign-in is still unverified. If your browser asks to open another app, stay in the browser.
 
-   Copy the full return address starting with `rainmaker://` and paste it into the hidden terminal prompt within 10 minutes. If the browser hides the return address, open **Network** in the browser’s developer tools and check the last redirect.
+   Copy the full return address starting with `rainmaker://` and paste it into the hidden terminal prompt within 10 minutes. If the browser hides the return address, open **Network** in the browser's developer tools and check the last redirect.
 
    In a non-interactive terminal where hidden input is unavailable, run `python oasis_probe.py auth-url`, save the `rainmaker://` return address on one line in `callback.txt` one folder above the project folder (for example, `Downloads/callback.txt` if the project is in `Downloads/RGB-for-oasis`), then run:
    ```bash
@@ -250,7 +250,7 @@ Afterglow uses Espressif ESP RainMaker's cloud device parameter API and the bulb
 
 Afterglow is an independent project. It is not affiliated with, sponsored by or endorsed by Oasis, Mixtiles Ltd., Mixtiles USA, Inc. or Mixtiles B.V. Oasis and HeyOasis identify compatible products and services. All trademarks belong to their respective owners.
 
-Use Afterglow only with accounts and lights you own or have permission to control. Its unofficial interfaces may change or stop working. To the extent permitted by law, the developer disclaims liability for hardware damage, account restrictions or loss of service. Review the [Oasis terms of service](https://heyoasis.com/en/terms). Afterglow’s MIT license covers the project’s own software. It does not grant rights to third-party brands, firmware, hardware designs or services.
+Use Afterglow only with accounts and lights you own or have permission to control. Its unofficial interfaces may change or stop working. To the extent permitted by law, the developer disclaims liability for hardware damage, account restrictions or loss of service. Review the [Oasis terms of service](https://heyoasis.com/en/terms). Afterglow's MIT license covers the project's own software. It does not grant rights to third-party brands, firmware, hardware designs or services.
 
 When you sign in on Android, Afterglow either sends your email and password directly to the Oasis cloud or opens the Oasis login page in your browser for Google or Apple sign-in. It saves your email, session tokens and cached bulb details in private app storage on your phone, encrypting saved tokens and temporary sign-in state with Android Keystore. Afterglow sends an access token to Oasis with each device request and a refresh token when it needs to renew your session. Signing out clears those local account details and the bulb cache. Saved colors remain on the phone.
 
