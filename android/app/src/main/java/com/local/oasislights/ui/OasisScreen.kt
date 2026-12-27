@@ -93,6 +93,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import com.local.oasislights.data.CommandHistory
 import androidx.compose.material3.AlertDialog
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -529,11 +530,30 @@ private fun DashboardScreen(vm: OasisViewModel, ui: OasisUiState) {
                 }
                 var menuOpen by remember { mutableStateOf(false) }
                 var showInfo by remember { mutableStateOf(false) }
+                var history by remember { mutableStateOf<String?>(null) }
+                history?.let { recent ->
+                    AlertDialog(
+                        onDismissRequest = { history = null },
+                        title = { Text("Recent activity") },
+                        text = {
+                            Column(Modifier.verticalScroll(rememberScrollState())) {
+                                Text("Last 40 events on this phone, newest first. A cloud response doesn't guarantee a light changed.")
+                                Spacer(Modifier.height(12.dp))
+                                Text(recent.ifEmpty { "No activity yet." }, fontSize = 13.sp)
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { history = null }) { Text("Close") } },
+                    )
+                }
                 if (showInfo) AfterglowInfo { showInfo = false }
                 Box {
                     TextButton(onClick = { menuOpen = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("•••", color = TextSub, modifier = Modifier.semantics { contentDescription = "More" }) }
                     DropdownMenu(shape = RoundedCornerShape(16.dp), expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                         DropdownMenuItem(text = { Text("Refresh lights") }, onClick = { menuOpen = false; vm.refresh() })
+                        DropdownMenuItem(text = { Text("Recent activity") }, onClick = {
+                            menuOpen = false
+                            history = CommandHistory.snapshot()
+                        })
                         DropdownMenuItem(text = { Text("About Afterglow") }, onClick = {
                             menuOpen = false
                             showInfo = true

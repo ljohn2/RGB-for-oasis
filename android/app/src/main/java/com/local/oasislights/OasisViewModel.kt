@@ -4,6 +4,12 @@ import android.app.Application
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.local.oasislights.data.payload
+import com.local.oasislights.data.resolve
+import com.local.oasislights.data.rgbChannels
+import com.local.oasislights.data.Adjustment
+import com.local.oasislights.data.CommandFailure
+import com.local.oasislights.data.CommandHistory
 import com.local.oasislights.data.OasisApi
 import com.local.oasislights.data.OasisApiException
 import com.local.oasislights.data.SessionChangedException
@@ -15,6 +21,7 @@ import com.local.oasislights.data.OasisOAuth
 import com.local.oasislights.data.OAuthCallbackResult
 import com.local.oasislights.data.TokenStore
 import com.local.oasislights.widget.OasisWidgetProvider
+import com.local.oasislights.widget.OasisWidgetActionReceiver
 import kotlinx.coroutines.CancellationException
 import com.local.oasislights.data.RgbReading
 import kotlinx.coroutines.Dispatchers
@@ -74,6 +81,15 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingPausedUntilMs: Long = 0L
     private var pendingColorSchedules: List<OasisColorSchedule>? = null
     private var pendingColorSchedulesUntilMs: Long = 0L
+    private data class Queued(
+        val light: OasisLight,
+        val change: Adjustment,
+        val optimistic: OptimisticEntry,
+        val ready: Long,
+    )
+    private val queued = linkedMapOf<String, Queued>()
+    private var writer: Job? = null
+    private var inFlight = false
     private val debounceJobs = mutableMapOf<String, Job>()
     private var screenStarted = false
     private var authInProgress = false
@@ -81,6 +97,20 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
     private var refreshJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            OasisWidgetActionReceiver.started.collect {
+                if (!inFlight) writer?.cancel()
+                queued.clear()
+                pending.clear()
+                _state.update { it.copy(lights = mergedLights()) }
+            }
+        }
+        viewModelScope.launch {
+            OasisWidgetActionReceiver.clearedColors.collect { ids ->
+                activeColors.keys.removeAll(ids)
+                _state.update { it.copy(lights = mergedLights()) }
+            }
+        }
         viewModelScope.launch {
             val colors = store.loadSavedColors()
             val saved = try {
@@ -215,10 +245,15 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         refreshJob?.cancel()
         debounceJobs.values.forEach { it.cancel() }
         debounceJobs.clear()
+        writer?.cancel()
+        writer = null
+        queued.clear()
+        inFlight = false
         pendingAutomations = null
         pendingColorSchedules = null
         pendingPaused = null
         store.clear()
+        CommandHistory.clear()
         rawLights = emptyList()
         pending.clear()
         activeColors.clear()
@@ -317,6 +352,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 if (!isActive) return@launch
                 if (handleExpiredSession(e)) return@launch
+                CommandHistory.connectivity()
                 _state.update {
                     if (e.isTransient()) {
                         it.copy(loading = false, connectionWarning = "Can't reach Oasis. Retrying automatically.")
@@ -370,111 +406,127 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun recordOptimistic(
-        ids: List<String>,
-        power: Boolean? = null,
-        brightness: Int? = null,
-        kelvin: Int? = null,
-        colorRgb: Int? = null,
-        clearColor: Boolean = false,
-    ) {
-        val exp = System.currentTimeMillis() + OasisConstants.OPTIMISTIC_TTL_MS
-        for (id in ids) {
-
-            val prev = pending[id]
-            pending[id] = OptimisticEntry(
-                power = power ?: prev?.power,
-                brightness = brightness ?: prev?.brightness,
-                kelvin = kelvin ?: prev?.kelvin,
-                colorRgb = if (clearColor || power == false) null else (colorRgb ?: prev?.colorRgb),
-                clearColor = clearColor || (prev?.clearColor == true && colorRgb == null),
-                expiresAtMs = exp,
+    private fun queue(targets: List<OasisLight>, change: Adjustment, immediate: Boolean) {
+        if (targets.isEmpty()) return
+        val expires = System.currentTimeMillis() + OasisConstants.OPTIMISTIC_TTL_MS
+        val ready = SystemClock.elapsedRealtime() + if (immediate) 0L else 160L
+        for (light in targets) {
+            val id = light.id
+            val combined = queued[id]?.change?.followedBy(change) ?: change
+            // The optimistic display may include an earlier, already sent adjustment.
+            // Only unsent fields belong in the next PUT.
+            val prev = pending[id]?.takeIf { change.power && it.expiresAtMs > System.currentTimeMillis() }
+            val clear = !change.power || change.kelvin != null ||
+                (change.rgb == null && prev?.clearColor == true)
+            val ui = OptimisticEntry(
+                power = change.power,
+                brightness = change.brightness ?: prev?.brightness,
+                kelvin = if (change.rgb != null) null else change.kelvin ?: prev?.kelvin,
+                colorRgb = if (clear) null else change.rgb ?: prev?.colorRgb,
+                clearColor = clear,
+                expiresAtMs = expires,
             )
+            pending[id] = ui
+            queued[id] = Queued(light, combined, ui, ready)
         }
         _state.update { it.copy(lights = mergedLights()) }
+        scheduleWrite()
     }
 
-    private fun buildPayload(
-        light: OasisLight,
-        power: Boolean? = null,
-        brightness: Int? = null,
-        kelvin: Int? = null,
-        colorRgb: Int? = null,
-    ): JSONObject {
-        val dev = JSONObject()
-        val effectiveColor = colorRgb ?: if (kelvin == null && power != false) activeColors[light.id]?.rgb else null
-        val isColorWrite = colorRgb != null || (effectiveColor != null && brightness != null && kelvin == null)
-
-        if (isColorWrite && effectiveColor != null) {
-            val rawPower = rawLights.firstOrNull { it.id == light.id }?.power ?: light.power
-            val b = brightness ?: activeColors[light.id]?.level ?: light.brightness
-            val (r, g, bl) = OasisConstants.rgbToPwm(effectiveColor, b)
-            if (power == true || !rawPower) dev.put(light.keyPower, true)
-            dev.put(
-                "Light Set",
-                JSONObject()
-                    .put("red", r)
-                    .put("green", g)
-                    .put("blue", bl)
-                    .put("cold", 0.0)
-                    .put("warm", 0.0)
-            )
-        } else {
-            if (power != null) dev.put(light.keyPower, power)
-            if (brightness != null) dev.put(light.keyBrightness, brightness)
-            if (kelvin != null) dev.put(light.keyCct, kelvin)
-        }
-        return JSONObject().put(light.device, dev)
-    }
-
-    private fun sendDebounced(key: String, delayMs: Long = 160L, targets: List<OasisLight>? = null, block: suspend () -> Unit) {
-        val scope = key.substringBeforeLast(':')
-        val operation = key.substringAfterLast(':')
-        val changes = if (operation in listOf("power", "b", "k", "c")) {
-            pending.filterKeys { id -> targets?.any { it.id == id } ?: (id == scope) }
-        } else emptyMap()
-        val autos = pendingAutomations
-        val schedules = pendingColorSchedules
-        val paused = pendingPaused
-        debounceJobs[key]?.cancel()
-        debounceJobs[key] = viewModelScope.launch {
-            if (delayMs > 0) delay(delayMs)
+    private fun scheduleWrite() {
+        if (inFlight || queued.isEmpty()) return
+        // Only cancel a timer or a waiter. Never cancel a PUT to replace its payload.
+        writer?.cancel()
+        writer = viewModelScope.launch {
+            delay(queued.values.minOf { it.ready } - SystemClock.elapsedRealtime())
+            val sent = mutableListOf<Queued>()
             try {
-                block()
-                // A rejected color must never be reused by a later brightness command.
-                var lightsDirty = false
-                for ((id, change) in changes) {
-                    if (operation == "k" || (operation == "power" && change.power == false)) {
-                        activeColors.remove(id)
-                        continue
+                val ack = api.putLatest {
+                    inFlight = true
+                    val now = SystemClock.elapsedRealtime()
+                    for (item in queued.values) {
+                        if (item.ready > now) continue
+                        val level = item.optimistic.brightness ?: item.light.brightness
+                        val resolved = item.change.resolve(activeColors[item.light.id], level)
+                        sent.add(item.copy(change = resolved))
                     }
-                    val previous = activeColors[id]
-                    val rgb = when (operation) {
-                        "c" -> change.colorRgb
-                        "b" -> previous?.rgb
-                        else -> null
-                    } ?: continue
-                    val raw = rawLights.firstOrNull { it.id == id } ?: continue
-                    val level = change.brightness ?: previous?.level ?: raw.brightness
-                    activeColors[id] = RgbReading(rgb, level, raw.brightness, raw.kelvin)
-                    if (pending[id] === change) {
-                        if (raw.power) pending.remove(id)
-                        else pending[id] = OptimisticEntry(power = true, expiresAtMs = change.expiresAtMs)
-                        lightsDirty = true
+                    sent.map { item ->
+                        queued.remove(item.light.id)
+                        item.light.id to item.change.payload(item.light)
                     }
                 }
-                if (lightsDirty) {
-                    _state.update { it.copy(lights = mergedLights()) }
-                }
+                finishWrite(sent, emptySet())
+                _state.update { it.copy(lights = mergedLights(), lastAckMs = ack, error = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: SessionChangedException) {
                 return@launch
             } catch (e: Exception) {
                 if (!isActive || handleExpiredSession(e)) return@launch
-                for ((id, change) in changes) {
-                    if (pending[id] === change) pending.remove(id)
+                val failed = (e as? CommandFailure)?.failed ?: sent.map { it.light.id }.toSet()
+                finishWrite(sent, failed)
+                _state.update {
+                    it.copy(lights = mergedLights(), error = if (e is CommandFailure) e.message else "Could not send command")
                 }
+            } finally {
+                if (isActive && inFlight) {
+                    inFlight = false
+                    writer = null
+                    scheduleWrite()
+                }
+            }
+        }
+    }
+
+    private fun finishWrite(sent: List<Queued>, failed: Set<String>) {
+        for ((light, change, ui) in sent) {
+            val id = light.id
+            if (id in failed) {
+                if (pending[id] === ui) pending.remove(id)
+                // A newer brightness change may have inherited a rejected color
+                // for display. Rebase it on the last acknowledged mode.
+                queued[id]?.let { next ->
+                    val c = next.change
+                    val display = OptimisticEntry(
+                        power = c.power, brightness = c.brightness, kelvin = c.kelvin,
+                        colorRgb = c.rgb, clearColor = !c.power || c.kelvin != null,
+                        expiresAtMs = next.optimistic.expiresAtMs,
+                    )
+                    pending[id] = display
+                    queued[id] = next.copy(light = rawLights.firstOrNull { it.id == id } ?: light, optimistic = display)
+                }
+                continue
+            }
+            if (!change.power || change.kelvin != null) {
+                activeColors.remove(id)
+                continue
+            }
+            val rgb = change.rgb ?: continue
+            val raw = rawLights.firstOrNull { it.id == id } ?: continue
+            val level = requireNotNull(change.brightness)
+            activeColors[id] = RgbReading(rgb, level, raw.brightness, raw.kelvin)
+            if (pending[id] === ui) {
+                if (raw.power) pending.remove(id)
+                else pending[id] = OptimisticEntry(power = true, expiresAtMs = ui.expiresAtMs)
+            }
+        }
+    }
+
+    private fun sendSchedule(key: String, block: suspend () -> Unit) {
+        val operation = key.substringAfterLast(':')
+        val autos = pendingAutomations
+        val schedules = pendingColorSchedules
+        val paused = pendingPaused
+        debounceJobs[key]?.cancel()
+        debounceJobs[key] = viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SessionChangedException) {
+                return@launch
+            } catch (e: Exception) {
+                if (!isActive || handleExpiredSession(e)) return@launch
                 when {
                     operation == "automations" && pendingAutomations === autos -> pendingAutomations = null
                     operation == "automations_paused" && pendingPaused == paused -> pendingPaused = null
@@ -494,85 +546,32 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun setLightPower(light: OasisLight, on: Boolean) {
-        recordOptimistic(listOf(light.id), power = on, clearColor = !on)
-        sendDebounced("${light.id}:power", 0L) {
-            val ack = api.putParams(listOf(light.id to buildPayload(light, power = on)))
-            _state.update { it.copy(lastAckMs = ack, error = null) }
-        }
-    }
+    fun setLightPower(light: OasisLight, on: Boolean) =
+        queue(listOf(light), Adjustment(power = on), true)
 
-    fun setLightBrightness(light: OasisLight, pct: Int) {
-        val b = pct.coerceIn(1, 100)
-        recordOptimistic(listOf(light.id), power = true, brightness = b)
-        sendDebounced("${light.id}:b") {
-            val ack = api.putParams(listOf(light.id to buildPayload(light, power = true, brightness = b)))
-            _state.update { it.copy(lastAckMs = ack, error = null) }
-        }
-    }
+    fun setLightBrightness(light: OasisLight, pct: Int) =
+        queue(listOf(light), Adjustment(brightness = pct.coerceIn(1, 100)), false)
 
-    fun setLightKelvin(light: OasisLight, kelvin: Int, immediate: Boolean = false) {
-        val k = kelvin.coerceIn(OasisConstants.MIN_KELVIN, OasisConstants.MAX_KELVIN)
-        recordOptimistic(listOf(light.id), power = true, kelvin = k, clearColor = true)
-        sendDebounced("${light.id}:k", if (immediate) 0L else 160L) {
-            val ack = api.putParams(listOf(light.id to buildPayload(light, power = true, kelvin = k)))
-            _state.update { it.copy(lastAckMs = ack, error = null) }
-        }
-    }
+    private fun white(kelvin: Int) =
+        Adjustment(kelvin = kelvin.coerceIn(OasisConstants.MIN_KELVIN, OasisConstants.MAX_KELVIN))
 
-    fun setLightColor(light: OasisLight, rgb: Int, immediate: Boolean = false) {
-        recordOptimistic(listOf(light.id), power = true, colorRgb = rgb)
-        sendDebounced("${light.id}:c", if (immediate) 0L else 160L) {
-            val ack = api.putParams(listOf(light.id to buildPayload(light, power = true, colorRgb = rgb)))
-            _state.update { it.copy(lastAckMs = ack, error = null) }
-        }
-    }
+    fun setLightKelvin(light: OasisLight, kelvin: Int, immediate: Boolean = false) =
+        queue(listOf(light), white(kelvin), immediate)
 
-    fun setAllPower(on: Boolean) {
-        val targets = _state.value.lights
-        if (targets.isEmpty()) return
-        recordOptimistic(targets.map { it.id }, power = on, clearColor = !on)
-        sendDebounced("all:power", 0L, targets = targets) {
-            val entries = targets.map { it.id to buildPayload(it, power = on) }
-            val ack = api.putParams(entries)
-            _state.update { it.copy(lastAckMs = ack, error = null) }
-        }
-    }
+    fun setLightColor(light: OasisLight, rgb: Int, immediate: Boolean = false) =
+        queue(listOf(light), Adjustment(rgb = rgb), immediate)
 
-    fun setAllBrightness(pct: Int) {
-        val targets = _state.value.lights.let { lights -> lights.filter { it.power }.ifEmpty { lights } }
-        if (targets.isEmpty()) return
-        val b = pct.coerceIn(1, 100)
-        recordOptimistic(targets.map { it.id }, power = true, brightness = b)
-        sendDebounced("all:b", targets = targets) {
-            val entries = targets.map { it.id to buildPayload(it, power = true, brightness = b) }
-            val ack = api.putParams(entries)
-            _state.update { it.copy(lastAckMs = ack, error = null) }
-        }
-    }
+    fun setAllPower(on: Boolean) = queue(_state.value.lights, Adjustment(power = on), true)
 
-    fun setAllKelvin(kelvin: Int, immediate: Boolean = false) {
-        val targets = _state.value.lights.let { lights -> lights.filter { it.power }.ifEmpty { lights } }
-        if (targets.isEmpty()) return
-        val k = kelvin.coerceIn(OasisConstants.MIN_KELVIN, OasisConstants.MAX_KELVIN)
-        recordOptimistic(targets.map { it.id }, power = true, kelvin = k, clearColor = true)
-        sendDebounced("all:k", if (immediate) 0L else 160L, targets = targets) {
-            val entries = targets.map { it.id to buildPayload(it, power = true, kelvin = k) }
-            val ack = api.putParams(entries)
-            _state.update { it.copy(lastAckMs = ack, error = null) }
-        }
-    }
+    private fun poweredOrAll() = _state.value.lights.let { lights -> lights.filter { it.power }.ifEmpty { lights } }
 
-    fun setAllColor(rgb: Int, immediate: Boolean = false, includeOff: Boolean = false) {
-        val targets = _state.value.lights.filter { includeOff || it.power }
-        if (targets.isEmpty()) return
-        recordOptimistic(targets.map { it.id }, power = true, colorRgb = rgb)
-        sendDebounced("all:c", if (immediate) 0L else 160L, targets = targets) {
-            val entries = targets.map { it.id to buildPayload(it, power = true, colorRgb = rgb) }
-            val ack = api.putParams(entries)
-            _state.update { it.copy(lastAckMs = ack, error = null) }
-        }
-    }
+    fun setAllBrightness(pct: Int) =
+        queue(poweredOrAll(), Adjustment(brightness = pct.coerceIn(1, 100)), false)
+
+    fun setAllKelvin(kelvin: Int, immediate: Boolean = false) = queue(poweredOrAll(), white(kelvin), immediate)
+
+    fun setAllColor(rgb: Int, immediate: Boolean = false, includeOff: Boolean = false) =
+        queue(_state.value.lights.filter { includeOff || it.power }, Adjustment(rgb = rgb), immediate)
 
     // -- automations ----------------------------------------------------
 
@@ -606,7 +605,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         pendingAutomationsUntilMs = System.currentTimeMillis() + OasisConstants.OPTIMISTIC_TTL_MS
         _state.update { it.copy(automations = nextList) }
         val jsonArr = serializeAutomations(nextList)
-        sendDebounced("all:automations", 0L) {
+        sendSchedule("all:automations") {
             val entries = targets.map { light ->
                 light.id to JSONObject().put(light.device, JSONObject().put("Automations", jsonArr))
             }
@@ -638,7 +637,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         pendingPaused = paused
         pendingPausedUntilMs = System.currentTimeMillis() + OasisConstants.OPTIMISTIC_TTL_MS
         _state.update { it.copy(automationsPaused = paused) }
-        sendDebounced("all:automations_paused", 0L) {
+        sendSchedule("all:automations_paused") {
             val entries = targets.map { light ->
                 light.id to JSONObject().put(light.device, JSONObject().put("Automations Paused", paused))
             }
@@ -650,13 +649,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
     // -- RainMaker RGB color schedules (Schedule.Schedules) -------------
 
     private fun buildRmScheduleJson(item: OasisColorSchedule, operation: String, deviceName: String): JSONObject {
-        val (r, g, b) = OasisConstants.rgbToPwm(item.colorRgb, item.brightness)
-        val lightSet = JSONObject()
-            .put("red", r)
-            .put("green", g)
-            .put("blue", b)
-            .put("cold", 0.0)
-            .put("warm", 0.0)
+        val lightSet = rgbChannels(item.colorRgb, item.brightness)
         val action = JSONObject().put(
             deviceName,
             JSONObject()
@@ -686,7 +679,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(colorSchedules = next) }
 
         val op = if (isNew) "add" else "edit"
-        sendDebounced("all:color_sched_${item.id}", 0L) {
+        sendSchedule("all:color_sched_${item.id}") {
             val entries = targets.map { light ->
                 val schedObj = buildRmScheduleJson(item, op, light.device)
                 light.id to JSONObject().put("Schedule", JSONObject().put("Schedules", JSONArray().put(schedObj)))
@@ -705,7 +698,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(colorSchedules = next) }
 
         val op = if (enabled) "enable" else "disable"
-        sendDebounced("all:color_sched_tog_$id", 0L) {
+        sendSchedule("all:color_sched_tog_$id") {
             val entries = targets.map { light ->
                 val obj = JSONObject().put("id", id).put("operation", op)
                 light.id to JSONObject().put("Schedule", JSONObject().put("Schedules", JSONArray().put(obj)))
@@ -723,7 +716,7 @@ class OasisViewModel(app: Application) : AndroidViewModel(app) {
         pendingColorSchedulesUntilMs = System.currentTimeMillis() + OasisConstants.OPTIMISTIC_TTL_MS
         _state.update { it.copy(colorSchedules = next) }
 
-        sendDebounced("all:color_sched_del_$id", 0L) {
+        sendSchedule("all:color_sched_del_$id") {
             val entries = targets.map { light ->
                 val obj = JSONObject().put("id", id).put("operation", "remove")
                 light.id to JSONObject().put("Schedule", JSONObject().put("Schedules", JSONArray().put(obj)))

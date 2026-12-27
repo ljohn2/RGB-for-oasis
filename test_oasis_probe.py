@@ -9,8 +9,81 @@ import time
 import unittest
 from unittest.mock import patch
 
+import oasis_commands
 import oasis_probe
 import oasisd
+
+
+class CommandTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.token = os.path.join(temp.name, "tokens.json")
+        self.entries = [{"node_id": "private-id", "payload": {"secret-name": {"Power": False}}}]
+
+    def test_unconfirmed_nodes(self):
+        ids = {"a", "b"}
+        for reply in ({}, {"status": "success"}, None):
+            self.assertEqual(oasis_commands.unconfirmed(reply, ids), set())
+        for reply in ({"status": "failure"}, {"error_code": 23}, [{"node_id": "other"}]):
+            self.assertEqual(oasis_commands.unconfirmed(reply, ids), ids)
+        for result in ([], [{"node_id": "b", "success": False}], [{"id": "b", "status": 403}]):
+            reply = {"results": [{"node_id": "a", "status": "success"}, *result]}
+            self.assertEqual(oasis_commands.unconfirmed(reply, ids), {"b"})
+
+    def test_timeout_is_not_replayed_and_next_write_has_no_cooldown(self):
+        calls = []
+        def fail():
+            calls.append(1)
+            raise TimeoutError("secret timeout")
+        with patch("oasis_commands.time.monotonic", side_effect=[1, 3, 3.1, 3.2]), \
+             patch("oasis_commands.time.sleep") as sleep:
+            with self.assertRaises(TimeoutError):
+                oasis_commands.send(self.token, self.entries, fail)
+            oasis_commands.send(self.token, self.entries, lambda: {})
+            sleep.assert_not_called()
+        self.assertEqual(calls, [1])
+        rows = oasis_commands.history(self.token)
+        self.assertTrue(rows[0]["error"])
+        self.assertFalse(rows[1]["error"])
+        self.assertNotIn("private", str(rows))
+        self.assertNotIn("secret", str(rows))
+
+    def test_connectivity_log_is_bounded_and_deduplicated(self):
+        for i in range(45):
+            oasis_commands.connectivity(self.token, [i % 2])
+        oasis_commands.connectivity(self.token, [False])
+        rows = oasis_commands.history(self.token)
+        self.assertEqual(len(rows), 40)
+        self.assertEqual([r["online"] for r in rows[-2:]], [1, 0])
+
+    def test_cli_and_bridge_share_lock_and_diagnostics(self):
+        td = {"access_token": "fake", "session_id": "test"}
+        node = {"id": "private-id", "config": {"devices": [{"name": "Light", "params": [{"name": "Power"}]}]}}
+        oasis_probe.save(self.token, td)
+        locks = patch("oasis_commands._locked", wraps=oasis_commands._locked)
+        lock = locks.start()
+        self.addCleanup(locks.stop)
+        bridge = oasisd.OasisBridge(self.token)
+        with patch.object(bridge, "_api", side_effect=[{"node_details": [node]}, {}]):
+            bridge.refresh()
+            bridge.set_one("0", {"power": True})
+        out = io.StringIO()
+        with patch.object(oasis_probe, "TOKEN_F", self.token), \
+             patch.object(oasis_probe, "tokens", return_value=td), \
+             patch.object(oasis_probe, "fetch_nodes", return_value=[node]), \
+             patch.object(oasis_probe, "api_put", return_value={"status": "failure"}) as put, \
+             patch("oasis_commands.time.sleep") as sleep, contextlib.redirect_stdout(out):
+            with self.assertRaisesRegex(RuntimeError, "did not confirm"):
+                oasis_probe.set_param("0", "Power", "false")
+            put.assert_called_once()
+            sleep.assert_not_called()
+            oasis_probe.diagnostics()
+        write_locks = [c.args[0] for c in lock.call_args_list if c.args[0].name == "commands.lock"]
+        self.assertEqual(len(write_locks), 2)
+        self.assertEqual(write_locks[0], write_locks[1])
+        self.assertIn("unconfirmed=1", out.getvalue())
+        self.assertNotIn("private-id", out.getvalue())
 
 
 class OasisProbeSetGuardrailTests(unittest.TestCase):

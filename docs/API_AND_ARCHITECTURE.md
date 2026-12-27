@@ -78,6 +78,14 @@ Content-Type: application/json
 
 Multiple bulbs can be updated in a single HTTP request by passing one object per `node_id` in the array. Typical acknowledgement time is about 180 ms.
 
+### Write timing and failures
+
+Android sends one batch at a time across the app, widget and schedule editor. The Python bridge and CLI share a separate file lock in the local session directory. Each can send the next ready command as soon as the previous request finishes. Individual computers, phones and schedules already running on a bulb cannot coordinate through these local queues.
+
+The Android and web controls merge unsent adjustments for each light. Off discards earlier slider input. Switching between warmth and RGB keeps the latest mode and any pending brightness. Scripts send commands one at a time.
+
+When RainMaker returns per-node results, only accepted lights get the new state. A failed or missing node in an identified batch counts as unconfirmed. A generic HTTP success provides no proof that the bulb changed. The clients never automatically replay a timed-out write. A 401 or 403 can trigger one token refresh and a second attempt.
+
 ### Optimistic UI reconciliation
 
 ESP RainMaker acknowledges `PUT /user/nodes/params` quickly (around 180 ms), while the updated device shadow often takes 15 to 20 seconds to echo back on `GET /user/nodes?node_details=true`.
@@ -141,6 +149,7 @@ When running `python oasisd.py` (default `http://127.0.0.1:8765`), these endpoin
 | `GET` | `/api/health` | Health check (`{"ok": true}`) |
 | `GET` | `/api/lights` | Current state snapshot (optimistic values, presets, swatches and RTT) |
 | `POST` | `/api/refresh` | Forces an immediate cloud poll and returns the updated snapshot |
+| `POST` | `/api/batch/set` | Accepts a `changes` object keyed by light ID, with one set of adjustments per target |
 | `POST` | `/api/all/set` | Updates all discovered lights |
 | `POST` | `/api/light/<id_or_index_or_name>/set` | Updates a single light |
 

@@ -14,6 +14,7 @@ jobs:
           python-version: '3.10'
       - run: python -m unittest -v test_oasis_probe.py test_oasis_auth.py
       - run: python check_docs.py
+      - run: node --test test_web_commands.js
       - run: |
           for script in docs/*.js web/*.js; do
             node --check "$script"

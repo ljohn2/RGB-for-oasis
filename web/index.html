@@ -325,7 +325,6 @@ const state = {
   lastAckMs: null,
   rttMs: null,
   dragging: new Set(),
-  timers: new Map(),
 };
 
 function hexToRgb(hex) {
@@ -397,7 +396,7 @@ function applySnapshot(snap) {
   // Keep user's active slider values while dragging
   state.lights = incoming.map((item) => {
     const prev = state.lights.find((x) => x.id === item.id);
-    if (prev && state.dragging.has(item.id)) {
+    if (prev && (state.dragging.has(item.id) || queued.has(item.id) || sending.has(item.id))) {
       return { ...item, brightness: prev.brightness, kelvin: prev.kelvin, power: prev.power, color: prev.color, mode: prev.mode };
     }
     return item;
@@ -405,42 +404,62 @@ function applySnapshot(snap) {
   renderAll();
 }
 
-function debounceSend(key, fn, delayMs = 180) {
-  if (state.timers.has(key)) clearTimeout(state.timers.get(key));
-  state.timers.set(
-    key,
-    setTimeout(() => {
-      state.timers.delete(key);
-      fn();
-    }, delayMs)
-  );
+// Room and single-light controls share a slot per bulb, even during a slow PUT.
+const queued = new Map();
+const sending = new Set();
+let wakeup;
+
+function scheduleWrite() {
+  clearTimeout(wakeup);
+  if (!queued.size || sending.size) return;
+  const ready = Math.min(...Array.from(queued.values(), change => change.ready));
+  wakeup = setTimeout(flushWrites, ready - performance.now());
 }
 
-async function sendLight(id, payload) {
-  try {
-    const res = await apiJson(`/api/light/${encodeURIComponent(id)}/set`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    state.lastAckMs = res.ack_ms;
-    applySnapshot(res.state);
-  } catch (e) {
-    showError(e.message);
+function enqueue(ids, update, delay = 0) {
+  const ready = performance.now() + delay;
+  for (const id of ids) {
+    const payload = { ...queued.get(id)?.payload, ...update };
+    if (update.color != null) delete payload.kelvin;
+    if (update.kelvin != null) delete payload.color;
+    queued.set(id, { ready, payload: update.power === false ? { power: false } : payload });
   }
+  scheduleWrite();
 }
 
-async function sendAll(payload) {
+function sendLight(id, payload, delay) {
+  enqueue([id], payload, delay);
+}
+
+function sendAll(payload, delay) {
+  enqueue(state.lights.map(l => l.id), payload, delay);
+}
+
+async function flushWrites() {
+  const now = performance.now();
+  const changes = Object.create(null);
+  for (const [id, change] of queued) {
+    if (change.ready > now) continue;
+    changes[id] = change.payload;
+    sending.add(id);
+    queued.delete(id);
+  }
+  if (!sending.size) return scheduleWrite();
   try {
-    const res = await apiJson("/api/all/set", {
+    const res = await apiJson("/api/batch/set", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ changes }),
     });
     state.lastAckMs = res.ack_ms;
+    sending.clear();
     applySnapshot(res.state);
   } catch (e) {
-    showError(e.message);
+    sending.clear();
+    // Reload the bridge's accepted subset without forcing another cloud request.
+    void poll().then(() => showError(e.message));
+  } finally {
+    scheduleWrite();
   }
 }
 
@@ -518,7 +537,7 @@ function renderMaster() {
       const hex = e.target.value;
       state.lights.forEach((l) => { l.power = true; l.mode = "color"; l.color = hex; l.syncing = true; });
       renderAll();
-      debounceSend("master:color", () => sendAll({ power: true, color: hex }));
+      sendAll({ power: true, color: hex }, 180);
     };
   }
   cRoot.querySelectorAll(".swatch").forEach((btn) => {
@@ -601,9 +620,7 @@ function buildCardsIfNeeded() {
         if (field === "kelvin") { l.mode = "white"; l.color = null; }
         l.syncing = true;
         renderAll();
-        debounceSend(`${id}:${field}`, () => {
-          sendLight(id, { power: true, [field]: l[field] });
-        });
+        sendLight(id, { power: true, [field]: l[field] }, 180);
       };
     };
     bindSlider(br, "brightness");
@@ -647,7 +664,7 @@ function buildCardsIfNeeded() {
       l.power = true;
       l.syncing = true;
       renderAll();
-      debounceSend(`${id}:color`, () => sendLight(id, { power: true, color: hex }));
+      sendLight(id, { power: true, color: hex }, 180);
     };
   });
 }
@@ -720,7 +737,7 @@ for (const [elId, valId, field, unit] of [
       l.syncing = true;
     });
     renderCards();
-    debounceSend(`master:${field}`, () => sendAll({ power: true, [field]: v }));
+    sendAll({ power: true, [field]: v }, 180);
   };
 }
 

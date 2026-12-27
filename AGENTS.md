@@ -24,7 +24,7 @@ Pick the branch that matches what the user wants:
 ### 2. Local web app / PWA on a computer
 
 1. Verify Python 3.10+ (`python --version`, `py --version` on Windows, or `python3 --version` on macOS and Linux).
-2. Clone the repo or extract the source ZIP, keeping `web/` alongside `oasisd.py`, `oasis_probe.py`, `oasis_auth.py` and `oasis_windows.py`.
+2. Clone the repo or extract the source ZIP, keeping `web/` alongside `oasisd.py`, `oasis_probe.py`, `oasis_commands.py`, `oasis_auth.py` and `oasis_windows.py`.
 3. Run `python oasisd.py` (or `python oasisd.py --host 127.0.0.1 --port 8765 --no-browser` when starting it in the background from an agent shell) and have the user open `http://127.0.0.1:8765` on that same computer.
 4. Have the user sign in with email, Google or Apple in their browser:
    - On Windows, they can optionally enable **Automatic sign-in return on Windows** before choosing Google or Apple (or run `python oasisd.py --register-handler` / `--unregister-handler` using the same Python installation). Skip this if they use another RainMaker app, and unregister before moving the repo or switching Python installations.
@@ -47,6 +47,7 @@ Pick the branch that matches what the user wants:
 
 - **Cognito OAuth:** Oasis Cognito (`applogin.heyoasis.com`) requires `aws.cognito.signin.user.admin` in `scope`, and the working redirect is `rainmaker://com.mixtiles.oasis/success`. Tested localhost callbacks fail with `redirect_mismatch`. Prefer the access token. Preserve the Python CLI’s ID token and Bearer fallbacks and the successful `token_field` setting.
 - **RGB calibration and wire format:** Both Android (`OasisModels.kt`) and Python (`oasisd.py`) keep identical RGB calibration (sRGB gamma `2.2`, brightness `^1.6` with a `0.02` floor, channel gains `R=1.0, G=0.72, B=0.85`). Send `Light Set` directly and omit `Light Mode: 1`.
+- **Command delivery:** Route writes through the shared Android command gate or Python `oasis_commands.send`. Keep group writes batched. Send the next ready command as soon as the previous request finishes. Check **More → Recent activity** or `python oasis_probe.py diagnostics` for aggregate results. Avoid replaying timed-out writes.
 - **Cloud propagation delay:** RainMaker takes roughly 20 seconds to echo parameter changes. Both Android and `oasisd.py` hold optimistic UI state for 35 seconds to prevent slider snap-back.
 - **Session locking:** Use `commit_session` in `oasis_probe.py`. New sign-ins replace the session and sign-out clears it. Only refreshes and preference updates use `merge=True` to preserve rotated tokens and preferences.
 
@@ -72,7 +73,7 @@ For new releases, increment `versionCode` and update `versionName` in `android/a
 
 Run the relevant test suite before finishing any code change.
 
-- **Site and PWA:** Run `python check_docs.py` and `node --check` on each edited JavaScript file. Check the computer guide’s launcher selector and copy buttons, screenshot dismissal and narrow screens. For bridge changes, run the Python tests with simulated bulbs.
+- **Site and PWA:** Run `python check_docs.py`, `node --test test_web_commands.js` and `node --check` on each edited JavaScript file. Check the computer guide’s launcher selector and copy buttons, screenshot dismissal and narrow screens. For bridge changes, run the Python tests with simulated bulbs.
 
 - **Python CLI, auth and bridge:**
   `python -m unittest -v test_oasis_probe.py test_oasis_auth.py`

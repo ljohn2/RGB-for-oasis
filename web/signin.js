@@ -54,6 +54,8 @@ authAction("returnForm", async () => {
 });
 authAction("signout", async () => {
   if (!confirm("Sign out of Afterglow and the Python tools on this computer?")) return;
+  queued.clear();
+  clearTimeout(wakeup);
   await auth("logout");
   location.reload();
 });

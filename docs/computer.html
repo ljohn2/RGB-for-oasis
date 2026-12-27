@@ -22,7 +22,7 @@
       <h1>Set up Afterglow<br><em>on your computer</em></h1>
       <p>Use the web app to mix a custom color, or run a command to dim a lamp. Both tools use the same sign-in and need an internet connection to reach Oasis.</p>
       <div class="actions">
-        <a class="button" href="https://github.com/ljohn2/RGB-for-oasis/archive/refs/heads/main.zip">Download source ZIP ↓</a>
+        <a class="button" href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.3/afterglow-python-v1.2.3.zip">Download Python &amp; web app ZIP ↓</a>
         <a href="#setup">Setup instructions ↓</a>
       </div>
     </section>
@@ -45,6 +45,11 @@
         <h3>1. Open the project folder</h3>
         <p>Extract the ZIP (or run <code>git clone https://github.com/ljohn2/RGB-for-oasis.git</code>) and open a terminal in the folder containing <code>oasis_probe.py</code> and <code>oasisd.py</code>. Keep all the Python files and the <code>web</code> folder together. Check your Python version.</p>
         <pre><code>python --version</code></pre>
+        <details>
+          <summary>Updating to v1.2.3?</summary>
+          <p>If you use automatic sign-in return on Windows, disable it in the old copy before switching folders. You can turn it back on in the new one.</p>
+          <p>Stop the bridge with <kbd>Ctrl</kbd> + <kbd>C</kbd>. Extract the full ZIP, including the new <code>oasis_commands.py</code> file. Restart the bridge from the updated folder and reload the web app. Your sign-in stays on this computer.</p>
+        </details>
         <h3>2. Choose how to sign in</h3>
         <p>For the web app, <a href="#pwa">start the bridge</a> and sign in through your browser. If you prefer the terminal, follow the steps below. Both tools share the same session.</p>
         <p>Replace the example email with yours. Enter your password when prompted. It stays hidden as you type.</p>
@@ -106,11 +111,15 @@
         <p>List the bulbs on your account and check which ones are online. Keep the output private because it includes device IDs.</p>
         <pre><code>python oasis_probe.py probe</code></pre>
         <h3>Adjust power, brightness or warmth</h3>
-        <p>Replace <code>0</code> with the number in brackets next to your bulb, or use its name in quotes. Each command changes the light immediately.</p>
+        <p>Replace <code>0</code> with the number in brackets next to your bulb, or use its name in quotes. The CLI and web app take turns sending commands, so one can finish before the next starts.</p>
         <pre><code>python oasis_probe.py set 0 Power true</code></pre>
         <pre><code>python oasis_probe.py set 0 Brightness 75</code></pre>
         <pre><code>python oasis_probe.py set 0 CCT 2400</code></pre>
         <p>Use <code>false</code> to turn the bulb off. Brightness runs from 1 to 100%. Warmth (<code>CCT</code>) runs from 1000 to 4000 K. Lower numbers give a warmer light.</p>
+        <h3 id="activity">Check recent activity</h3>
+        <p>If a lamp didn’t respond, run this command on the computer you used to control it. You can check the history even when the bridge is stopped.</p>
+        <pre><code>python oasis_probe.py diagnostics</code></pre>
+        <p>The web app and CLI share the last 40 events on this computer. Look for a drop in the online count or an <code>unconfirmed</code> count above zero. The history leaves out names, device IDs and sign-in details.</p>
         <details>
           <summary>How do I set RGB colors from Python?</summary>
           <p>Start the <a href="#pwa">local bridge</a> first. The command line tool handles white light and power. For RGB, use the bridge’s local API. Save this example as <code>violet.py</code> and run it with Python. It turns on <strong>all lights</strong> and sets them to violet at 60% brightness.</p>

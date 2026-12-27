@@ -4,6 +4,7 @@
 #   auth-url
 #   exchange <redirect_url_or_file>
 #   probe
+#   diagnostics
 #   set <index|name|node_id> <Power|Brightness|CCT> <value>
 import base64
 import getpass
@@ -19,6 +20,8 @@ import urllib.parse
 import urllib.request
 import warnings
 import webbrowser
+
+import oasis_commands
 
 HOST = "https://applogin.heyoasis.com"
 CLIENT = "20hc2tbnm5cqipo83tq7fr6lt1"
@@ -509,9 +512,15 @@ def probe():
         except RuntimeError as e:
             last_err = e
             if "HTTP 401" not in str(e) and "HTTP 403" not in str(e):
+                oasis_commands.connectivity(TOKEN_F)
                 raise
+        except OSError:
+            oasis_commands.connectivity(TOKEN_F)
+            raise
     if ns is None:
+        oasis_commands.connectivity(TOKEN_F)
         raise last_err or RuntimeError("All auth header variants failed")
+    oasis_commands.connectivity(TOKEN_F, [node_online(n) for n in ns])
     print(f"GET /user/nodes: {len(ns)} nodes in {time.time() - t0:.2f}s")
     for i, n in enumerate(ns):
         devs = node_devices(n)
@@ -578,7 +587,12 @@ def set_param(which, name, val):
     canonical_name, parsed = parse_lighting_param(name, val)
     td = tokens()
     tok = td.get(td.get("token_field", "access_token")) or td.get("access_token") or td.get("id_token")
-    ns = fetch_nodes(tok)
+    try:
+        ns = fetch_nodes(tok)
+    except Exception:
+        oasis_commands.connectivity(TOKEN_F)
+        raise
+    oasis_commands.connectivity(TOKEN_F, [node_online(n) for n in ns])
     if not ns:
         raise RuntimeError("No nodes returned from RainMaker")
 
@@ -604,18 +618,31 @@ def set_param(which, name, val):
         )
 
     body = [{"node_id": node_id(n), "payload": {dev_name: {param_name: parsed}}}]
-    t0 = time.time()
-    r = api_put("/user/nodes/params", tok, body)
-    print(
-        f"PUT {node_label(n)} {dev_name}.{param_name}={parsed!r} -> "
-        f"ack {time.time() - t0:.2f}s resp={json.dumps(r)[:200]}"
-    )
+    def put():
+        if not _same_session(td, read_session(TOKEN_F) or {}):
+            raise RuntimeError("Session changed before sending")
+        return api_put("/user/nodes/params", tok, body)
+
+    _, failed, ms = oasis_commands.send(TOKEN_F, body, put)
+    if failed:
+        raise RuntimeError("RainMaker did not confirm the command")
+    print(f"{canonical_name}={parsed!r} -> cloud ack {ms} ms")
+
+
+def diagnostics():
+    rows = oasis_commands.history(TOKEN_F)
+    if not rows:
+        print("No recent commands or connectivity changes.")
+    for row in rows:
+        stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(row["time"]))
+        fields = " ".join(f"{k}={v}" for k, v in row.items() if k not in ("time", "event"))
+        print(stamp, row["event"], fields)
 
 
 def main():
     if len(sys.argv) < 2:
         print(
-            "Usage: oasis_probe.py <login <email> | signin [google|apple] | auth-url | exchange <url_or_file> | probe | set <idx|name> <Power|Brightness|CCT> <val>>"
+            "Usage: oasis_probe.py <login <email> | signin [google|apple] | auth-url | exchange <url_or_file> | probe | diagnostics | set <idx|name> <Power|Brightness|CCT> <val>>"
         )
         sys.exit(2)
     cmd = sys.argv[1]
@@ -632,8 +659,15 @@ def main():
         exchange(sys.argv[2])
     elif cmd == "probe":
         probe()
+    elif cmd == "diagnostics":
+        diagnostics()
     elif cmd == "set" and len(sys.argv) >= 5:
-        set_param(sys.argv[2], sys.argv[3], sys.argv[4])
+        try:
+            set_param(sys.argv[2], sys.argv[3], sys.argv[4])
+        except (RuntimeError, ValueError, IndexError, OSError) as exc:
+            if str(exc).startswith("HTTP "):
+                sys.exit("RainMaker request failed: " + " ".join(str(exc).split()[:2]))
+            sys.exit(str(exc))
     else:
         print(f"Invalid command or arguments: {sys.argv[1:]}")
         sys.exit(2)

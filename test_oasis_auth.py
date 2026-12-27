@@ -74,6 +74,37 @@ class ColorTests(unittest.TestCase):
         self.bridge._api = api
         self.bridge.refresh()
 
+    def test_batch_preserves_off_and_separates_modes(self):
+        self.bridge.set_batch({"changes": {
+            "a": {"power": False, "color": "#ff0000", "brightness": 80},
+            "b": {"kelvin": 2500, "brightness": 45},
+        }})
+        self.assertEqual(self.writes, [[{"Power": False}, {"Power": True, "CCT": 2500, "Brightness": 45}]])
+        with self.assertRaises(ValueError):
+            self.bridge.set_all({"color": "#ff0000", "kelvin": 4000})
+        with self.assertRaises(ValueError):
+            self.bridge.set_batch({"changes": {"a": {"power": True}, "unknown": {"power": True}}})
+        self.assertEqual(len(self.writes), 1)
+
+    def test_partial_success_only_updates_confirmed_light(self):
+        with patch.object(self.bridge, "_api", return_value=[
+            {"node_id": "b", "status": "failure", "description": "private"},
+            {"node_id": "a", "status": "success"},
+        ]) as api:
+            with self.assertRaisesRegex(RuntimeError, "1 of 2"):
+                self.bridge.set_all({"color": "#ff0000"})
+            api.assert_called_once()
+        a, b = self.bridge.snapshot()["lights"]
+        self.assertEqual(a["mode"], "color")
+        self.assertEqual(b["mode"], "white")
+        self.assertFalse(b["syncing"])
+
+    def test_off_then_rgb_during_cloud_delay_powers_back_on(self):
+        self.bridge.set_one("a", {"power": False})
+        self.bridge.set_one("a", {"color": "#ff0000"})
+        self.assertEqual(set(self.writes[-1][0]), {"Power", "Light Set"})
+        self.assertTrue(self.writes[-1][0]["Power"])
+
     def test_color_uses_pending_white_brightness(self):
         self.bridge.set_one("a", {"brightness": 20})
         self.bridge.refresh()

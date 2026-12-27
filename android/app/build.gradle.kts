@@ -29,8 +29,8 @@ android {
         applicationId = "com.local.oasislights"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.2.2"
+        versionCode = 12
+        versionName = "1.2.3"
     }
 
     signingConfigs {
@@ -76,5 +76,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
 }

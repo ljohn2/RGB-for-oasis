@@ -1,4 +1,4 @@
-const CACHE = "afterglow-pwa-v3";
+const CACHE = "afterglow-pwa-v5";
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/signin.js"];
 
 self.addEventListener("install", (e) => {

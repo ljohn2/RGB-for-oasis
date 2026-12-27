@@ -96,6 +96,8 @@ The warmth slider covers `1000K` to `4000K`. You can also choose one of nine Oas
 
 The home screen widget (`OasisWidgetProvider`) gives you one-tap access to All On, All Off, Candle (2000 K), Glow (2800 K) and Bright (4000 K).
 
+If you dim a lamp and immediately tap **Off**, Afterglow drops any brightness change it hasn't sent yet. That keeps an old slider adjustment from turning the lamp back on. The app and widget take turns sending commands, so you can switch between RGB and warm white without sending both at once.
+
 The cloud can take about 20 seconds to report a change. To keep the sliders from jumping back, the app remembers your last adjustment for up to 35 seconds.
 
 ### Local Python bridge and PWA (`oasisd.py` and `web/`)
@@ -108,7 +110,7 @@ The bridge runs at `http://127.0.0.1:8765` and uses only the Python standard lib
 
 You can install the web app (`web/index.html`, `manifest.webmanifest`, `sw.js`) as a PWA from your browser. Adjust brightness and color temperature in Kelvin for one bulb or the whole room. Choose a warmth preset, pick one of eight RGB swatches or choose **Custom** to mix your own color.
 
-Scripts and dashboards can use the JSON endpoints `/api/lights`, `/api/all/set`, `/api/light/<id>/set` and `/api/refresh`. The lighting API has no separate access controls. Keep it private. Anyone who can reach the bridge can operate your lights once you sign in. See the [computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html) for step-by-step instructions.
+Scripts and dashboards can use the JSON endpoints `/api/lights`, `/api/all/set`, `/api/light/<id>/set` and `/api/refresh`. Use `/api/batch/set` to send different settings to several lights in one request. The lighting API has no separate access controls. Keep it private. Anyone who can reach the bridge can operate your lights once you sign in. See the [computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html) for step-by-step instructions.
 
 ### Python CLI (`oasis_probe.py`)
 
@@ -120,7 +122,7 @@ Install the updated APK over a previous version to keep your settings and saved 
 
 ### Android release APK
 
-1. Download the signed APK (`afterglow-v1.2.2.apk`) from the [GitHub Releases](https://github.com/ljohn2/RGB-for-oasis/releases/latest) page.
+1. Download the signed APK (`afterglow-v1.2.3.apk`) from the [GitHub Releases](https://github.com/ljohn2/RGB-for-oasis/releases/latest) page.
 2. Open the APK on Android 8.0 (API 26) or newer. If Android asks, allow **Install unknown apps**.
 3. Sign in with your existing Oasis account using email, Google or Apple.
 4. For quick access to room presets, long-press the home screen, open **Widgets** and add Afterglow.
@@ -129,7 +131,9 @@ To build the Android app from source, see [docs/BUILDING_ANDROID.md](docs/BUILDI
 
 ### Python CLI and local bridge
 
-Use Python 3.10 or newer (`python`, `py` on Windows, or `python3` on macOS and Linux). Both tools use the standard library, so you can skip `pip install`. Clone the repo (`git clone https://github.com/ljohn2/RGB-for-oasis.git`) or [download the source ZIP](https://github.com/ljohn2/RGB-for-oasis/archive/refs/heads/main.zip), keeping the `web/` folder alongside `oasis_probe.py`, `oasisd.py`, `oasis_auth.py` and `oasis_windows.py`.
+Use Python 3.10 or newer (`python`, `py` on Windows, or `python3` on macOS and Linux). Both tools use the standard library, so you can skip `pip install`. [Download the Python tools and web app](https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.3/afterglow-python-v1.2.3.zip) or clone the repo (`git clone https://github.com/ljohn2/RGB-for-oasis.git`).
+
+If you use automatic sign-in return on Windows, turn it off before switching folders. To update, stop the bridge with **Ctrl+C**. Extract the whole ZIP so the new `oasis_commands.py` stays with the other Python files and the `web/` folder. Restart the bridge and reload the web app.
 
 You can also follow the [interactive computer setup guide](https://ljohn2.github.io/RGB-for-oasis/computer.html). Using Claude Code, Codex or Antigravity? Point your assistant at [AGENTS.md](AGENTS.md) and it can walk through setup with you.
 
@@ -226,6 +230,7 @@ On Windows, expand **Automatic sign-in return on Windows** before choosing Googl
 │   └── gradlew / gradlew.bat # Gradle 9.6.0 wrapper
 ├── docs/                     # Protocol, API, architecture, and build documentation
 ├── web/                      # Installable PWA served by oasisd.py
+├── oasis_commands.py         # Write serialization, cloud responses and local diagnostics
 ├── oasis_auth.py             # Local browser sign-in and callback checks
 ├── oasis_windows.py          # Optional Windows link handling
 ├── oasisd.py                 # Local stdlib Python HTTP bridge + PWA host
@@ -279,6 +284,12 @@ Tap the lamp under **Individual lights**, open **Color**, choose a preset or ent
 **Which Oasis lights support RGB color?**
 
 RGB control has been tested on Oasis Ambient lamps. Compatibility with other HeyOasis bulbs depends on their hardware and firmware. On the tested lamps, Afterglow sends calibrated RGB values through ESP RainMaker to the firmware's `Light Set` parameter. The SM5235E driver has five channels for red, green, blue, cold white and warm white.
+
+**What if a light stops responding?**
+
+On Android, open **More (•••) → Recent activity** before closing Afterglow. On a computer, run `python oasis_probe.py diagnostics` to see recent activity from the web app and CLI. Look for an unconfirmed command or a drop in the number of lights online. The cloud can accept a command even if the bulb never changes. If you report a freeze, mention whether the same bulb also stopped responding in the official Oasis app.
+
+Both histories keep up to 40 events locally, without device IDs, names, credentials or raw responses. Android keeps them in memory until sign-out or process exit. The Python tools keep `commands.json` beside `tokens.json` across restarts and sign-outs. You can delete the history file with the tools closed.
 
 **Does the Android app require a computer or local server?**
 

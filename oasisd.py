@@ -27,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, NamedTuple
 
 import oasis_auth
+import oasis_commands
 import oasis_windows
 import oasis_probe
 
@@ -267,7 +268,7 @@ class OasisBridge:
                 url, method=method, headers={"Authorization": token}, json_body=payload
             )
         except RuntimeError as e:
-            if "HTTP 401" not in str(e) and "HTTP 403" not in str(e):
+            if not str(e).startswith(("HTTP 401 ", "HTTP 403 ")):
                 raise
             with self._lock:
                 self._refresh_tokens()
@@ -292,7 +293,11 @@ class OasisBridge:
     @session_operation
     def refresh(self) -> list[dict[str, Any]]:
         t0 = time.time()
-        data = self._api("GET", "/user/nodes?node_details=true")
+        try:
+            data = self._api("GET", "/user/nodes?node_details=true")
+        except Exception:
+            oasis_commands.connectivity(self._token_file)
+            raise
         rtt_ms = int((time.time() - t0) * 1000)
 
         lights: list[dict[str, Any]] = []
@@ -328,6 +333,7 @@ class OasisBridge:
                     }
                 )
 
+        oasis_commands.connectivity(self._token_file, [l["online"] for l in lights])
         lights.sort(key=lambda x: x["name"].lower())
         now = time.time()
         with self._lock:
@@ -397,6 +403,10 @@ class OasisBridge:
         cmd: dict[str, Any] = {}
         if "power" in body and body["power"] is not None:
             cmd["power"] = bool(body["power"])
+        if cmd.get("power") is False:
+            return cmd
+        if body.get("color") is not None and body.get("kelvin") is not None:
+            raise ValueError("Choose either color or kelvin")
         b_raw = body.get("brightness", body.get("brightness_pct"))
         if b_raw is not None:
             cmd["brightness"] = max(1, min(100, int(round(float(b_raw)))))
@@ -442,7 +452,7 @@ class OasisBridge:
             _, rgb = _parse_hex_color(active_hex)
             b_pct = cmd["brightness"]
             r_pwm, g_pwm, b_pwm = _rgb_to_pwm(rgb, b_pct)
-            if not light["power"]:
+            if not light["power"] or self._pending.get(light["id"], {}).get("values", {}).get("power") is False:
                 dev_payload[keys["power"]] = True
             dev_payload["Light Set"] = {
                 "red": r_pwm,
@@ -476,8 +486,9 @@ class OasisBridge:
         existing = pending["values"] if pending and now < pending["expires_at"] else {}
         merged = dict(existing)
         if cmd.get("power") is False:
-            merged.pop("color", None)
-            merged.pop("mode", None)
+            merged.clear()
+        elif cmd.get("color"):
+            merged.pop("kelvin", None)
         merged.update(public_cmd)
         self._pending[light_id] = {
             "values": merged,
@@ -502,35 +513,43 @@ class OasisBridge:
             if light is None:
                 raise KeyError(f"Light not found: {target}")
             cmd = self._for_light(light, cmd)
-            put_body = [self._build_put_entry(light, cmd)]
-
-        t0 = time.time()
-        resp = self._api("PUT", "/user/nodes/params", put_body)
-        ack_ms = int((time.time() - t0) * 1000)
-
-        with self._lock:
-            self._record_pending_locked(light, cmd, time.time())
-            snap = self.snapshot()
-        return {"ok": True, "ack_ms": ack_ms, "response": resp, "state": snap}
+        return self._send([(light, cmd)])
 
     @session_operation
     def set_all(self, body: dict[str, Any]) -> dict[str, Any]:
         cmd = self._normalize_cmd(body)
-        with self._lock:
-            targets = [(light, self._for_light(light, cmd)) for light in self._lights]
-            if not targets:
-                raise RuntimeError("No lights discovered yet")
-            put_body = [self._build_put_entry(light, cmd) for light, cmd in targets]
+        return self._send([(light, self._for_light(light, cmd)) for light in self._lights])
 
-        t0 = time.time()
-        resp = self._api("PUT", "/user/nodes/params", put_body)
-        ack_ms = int((time.time() - t0) * 1000)
+    @session_operation
+    def set_batch(self, body: dict[str, Any]) -> dict[str, Any]:
+        # Explicit targets let the web app combine room and individual adjustments.
+        changes = body.get("changes")
+        if not isinstance(changes, dict) or not changes:
+            raise ValueError("Expected light changes")
+        lights = {light["id"]: light for light in self._lights}
+        targets = []
+        for nid, change in changes.items():
+            if nid not in lights or not isinstance(change, dict):
+                raise ValueError("Unknown light or invalid command")
+            light = lights[nid]
+            targets.append((light, self._for_light(light, self._normalize_cmd(change))))
+        return self._send(targets)
 
+    def _send(self, targets):
+        if not targets:
+            raise RuntimeError("No lights discovered yet")
+        entries = [self._build_put_entry(light, cmd) for light, cmd in targets]
+        resp, failed, ack_ms = oasis_commands.send(
+            self._token_file, entries, lambda: self._api("PUT", "/user/nodes/params", entries)
+        )
         now = time.time()
         with self._lock:
             for light, cmd in targets:
-                self._record_pending_locked(light, cmd, now)
+                if light["id"] not in failed:
+                    self._record_pending_locked(light, cmd, now)
             snap = self.snapshot()
+        if failed:
+            raise RuntimeError(f"RainMaker did not confirm {len(failed)} of {len(targets)} lights")
         return {"ok": True, "ack_ms": ack_ms, "response": resp, "state": snap}
 
 
@@ -630,6 +649,8 @@ def make_handler(bridge: OasisBridge):
                 if path == "/api/refresh":
                     bridge.refresh()
                     return self._send_json(HTTPStatus.OK, bridge.snapshot())
+                if path == "/api/batch/set":
+                    return self._send_json(HTTPStatus.OK, bridge.set_batch(body))
                 if path in ("/api/all/set", "/all/set"):
                     return self._send_json(HTTPStatus.OK, bridge.set_all(body))
                 parts = [p for p in path.split("/") if p]

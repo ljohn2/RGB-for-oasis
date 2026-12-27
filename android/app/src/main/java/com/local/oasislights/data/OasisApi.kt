@@ -33,6 +33,7 @@ class OasisApi(private val store: TokenStore) {
 
     private companion object {
         val refreshLock = Any()
+        val writes = CommandGate()
     }
 
     suspend fun login(email: String, password: String, session: Long = store.sessionGeneration()): SavedTokens = withContext(Dispatchers.IO) {
@@ -225,20 +226,44 @@ class OasisApi(private val store: TokenStore) {
         }
         out.sortBy { it.name.lowercase() }
         store.saveNodes(out, session)
+        CommandHistory.connectivity(out.count { it.online }, out.size)
         out to rtt
     }
 
     suspend fun putParams(
         entries: List<Pair<String, JSONObject>>,
         session: Long = store.sessionGeneration(),
-    ): Long = withContext(Dispatchers.IO) {
-        val arr = JSONArray()
-        for ((nodeId, payload) in entries) {
-            arr.put(JSONObject().put("node_id", nodeId).put("payload", payload))
+    ): Long = putLatest(session) { entries }
+
+    // Prepare on the caller's dispatcher only after the gate opens, so pending
+    // slider updates can still replace one another while waiting.
+    internal suspend fun putLatest(
+        session: Long = store.sessionGeneration(),
+        prepare: () -> List<Pair<String, JSONObject>>,
+    ): Long = writes.run {
+        val entries = prepare()
+        withContext(Dispatchers.IO) {
+            val ids = entries.map { it.first }.toSet()
+            require(ids.isNotEmpty() && ids.size == entries.size && ids.none { it.isBlank() }) {
+                "Expected one command per light"
+            }
+            val arr = JSONArray()
+            for ((nodeId, payload) in entries) {
+                arr.put(JSONObject().put("node_id", nodeId).put("payload", payload))
+            }
+            val start = System.nanoTime()
+            var failed: Set<String>? = null
+            try {
+                val raw = authedRequestSync(session, "PUT", "/user/nodes/params", body = arr.toString())
+                failed = unconfirmed(raw, ids)
+                if (failed.isNotEmpty()) throw CommandFailure(failed, entries.size)
+                (System.nanoTime() - start) / 1_000_000
+            } finally {
+                if (session == store.sessionGeneration()) {
+                    CommandHistory.record(entries, (System.nanoTime() - start) / 1_000_000, failed?.size)
+                }
+            }
         }
-        val t0 = System.currentTimeMillis()
-        authedRequestSync(session, "PUT", "/user/nodes/params", body = arr.toString())
-        System.currentTimeMillis() - t0
     }
 
     private fun parseColorSchedules(arr: JSONArray?): List<OasisColorSchedule> {

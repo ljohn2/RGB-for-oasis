@@ -10,9 +10,14 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.local.oasislights.MainActivity
 import com.local.oasislights.R
+import com.local.oasislights.data.CommandFailure
 import com.local.oasislights.data.OasisApi
 import com.local.oasislights.data.SessionChangedException
 import com.local.oasislights.data.TokenStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -87,6 +92,15 @@ class OasisWidgetProvider : AppWidgetProvider() {
 }
 
 class OasisWidgetActionReceiver : BroadcastReceiver() {
+    internal companion object {
+        // A room preset supersedes unsent screen adjustments. Only acknowledged
+        // white/off changes invalidate the corresponding remembered RGB levels.
+        val started = MutableSharedFlow<Unit>()
+        val clearedColors = MutableSharedFlow<Set<String>>()
+        private var waiting: Job? = null
+        private var sequence = 0L
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != OasisWidgetProvider.ACTION_WIDGET) return
         val cmd = intent.getStringExtra(OasisWidgetProvider.EXTRA_CMD)
@@ -96,17 +110,20 @@ class OasisWidgetActionReceiver : BroadcastReceiver() {
         val session = store.sessionGeneration()
         val pending = goAsync()
         OasisWidgetProvider.updateAll(context, "Sending…")
-        CoroutineScope(Dispatchers.IO).launch {
+        val ticket = ++sequence
+        waiting?.cancel()
+        waiting = CoroutineScope(Dispatchers.Main.immediate).launch {
             try {
-                if (store.load(session) == null) {
+                started.emit(Unit)
+                if (withContext(Dispatchers.IO) { store.load(session) } == null) {
                     OasisWidgetProvider.updateAll(context, "Sign in in app")
                     return@launch
                 }
                 val api = OasisApi(store)
-                var nodes = store.loadNodes()
+                var nodes = withContext(Dispatchers.IO) { store.loadNodes() }
                 if (nodes.isEmpty()) {
                     api.getLights(session)
-                    nodes = store.loadNodes()
+                    nodes = withContext(Dispatchers.IO) { store.loadNodes() }
                 }
                 if (nodes.isEmpty()) {
                     OasisWidgetProvider.updateAll(context, "No bulbs")
@@ -123,7 +140,19 @@ class OasisWidgetActionReceiver : BroadcastReceiver() {
                     }
                     n.id to JSONObject().put(n.device, dev)
                 }
-                api.putParams(entries, session)
+                try {
+                    api.putLatest(session) {
+                        waiting = null
+                        entries
+                    }
+                } catch (e: CommandFailure) {
+                    if (cmd != OasisWidgetProvider.CMD_ON) {
+                        clearedColors.emit(nodes.map { it.id }.toSet() - e.failed)
+                    }
+                    if (ticket == sequence) OasisWidgetProvider.updateAll(context, "${e.failed.size} unconfirmed")
+                    return@launch
+                }
+                if (cmd != OasisWidgetProvider.CMD_ON) clearedColors.emit(nodes.map { it.id }.toSet())
                 val label = when (cmd) {
                     OasisWidgetProvider.CMD_ON -> "All On"
                     OasisWidgetProvider.CMD_OFF -> "All Off"
@@ -132,11 +161,13 @@ class OasisWidgetActionReceiver : BroadcastReceiver() {
                     OasisWidgetProvider.CMD_BRIGHT -> "Bright 4000K"
                     else -> "Done"
                 }
-                OasisWidgetProvider.updateAll(context, label)
+                if (ticket == sequence) OasisWidgetProvider.updateAll(context, label)
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: SessionChangedException) {
                 return@launch
             } catch (_: Exception) {
-                OasisWidgetProvider.updateAll(context, "Failed")
+                if (ticket == sequence) OasisWidgetProvider.updateAll(context, "Failed")
             } finally {
                 pending.finish()
             }

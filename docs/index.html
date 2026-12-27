@@ -26,9 +26,9 @@
     "description": "Unofficial Android RGB controller for Oasis Ambient lights.",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Android 8.0 or newer",
-    "softwareVersion": "1.2.2",
+    "softwareVersion": "1.2.3",
     "url": "https://ljohn2.github.io/RGB-for-oasis/",
-    "downloadUrl": "https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.2/afterglow-v1.2.2.apk",
+    "downloadUrl": "https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.3/afterglow-v1.2.3.apk",
     "screenshot": "https://ljohn2.github.io/RGB-for-oasis/images/android-color-v1.2.0.png",
     "offers": {"@type": "Offer", "price": 0, "priceCurrency": "USD"},
     "license": "https://github.com/ljohn2/RGB-for-oasis/blob/main/LICENSE"
@@ -50,10 +50,10 @@
         <h1>Afterglow.<br><em>Full RGB control for Oasis lights.</em></h1>
         <p>Dim one Oasis Ambient lamp or warm up the room at sunset. Pick a custom RGB color and schedule it for later.</p>
         <div class="actions">
-          <a class="button" href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.2/afterglow-v1.2.2.apk"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>Download APK</a>
+          <a class="button" href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.3/afterglow-v1.2.3.apk"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/></svg>Download APK</a>
           <a href="#install">Installation guide ↓</a>
         </div>
-        <p class="small">v1.2.2 &nbsp;·&nbsp; Android 8.0+ &nbsp;·&nbsp; Free and open source</p>
+        <p class="small">v1.2.3 &nbsp;·&nbsp; Android 8.0+ &nbsp;·&nbsp; Free and open source</p>
         <p class="notice">Unofficial app, not affiliated with Oasis or Mixtiles. <span class="notice-links"><a href="#compatibility">Compatibility</a> · <a href="#privacy">Privacy</a></span></p>
       </div>
       <div class="art" id="preview">
@@ -215,11 +215,12 @@
       <div>
         <p class="label">Getting started</p>
         <h2>Install on Android</h2>
-        <p>Already have Afterglow? Install v1.2.2 over v1.2.0 or v1.1.1 to keep your settings and saved colors.</p>
-        <a href="https://github.com/ljohn2/RGB-for-oasis/releases/latest">Latest release on GitHub ↗</a>
+        <p>Install v1.2.3 over your current version to keep your settings and saved colors.</p>
+        <p>If you dim a lamp and immediately tap <strong>Off</strong>, Afterglow now drops the unsent brightness change so the lamp stays off.</p>
+        <a href="https://github.com/ljohn2/RGB-for-oasis/releases/tag/v1.2.3">What’s new in v1.2.3 ↗</a>
       </div>
       <ol>
-        <li><strong>Download the signed <a href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.2/afterglow-v1.2.2.apk">Android APK</a>.</strong> You’ll need Android 8.0 or newer. To verify the download, use the <a href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.2/afterglow-v1.2.2.apk.sha256">SHA-256 checksum</a> for this build.</li>
+        <li><strong>Download the signed <a href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.3/afterglow-v1.2.3.apk">Android APK</a>.</strong> You’ll need Android 8.0 or newer. To verify the download, use the <a href="https://github.com/ljohn2/RGB-for-oasis/releases/download/v1.2.3/afterglow-v1.2.3.apk.sha256">SHA-256 checksum</a> for this build.</li>
         <li><strong>Open the APK in Downloads.</strong> If Android asks, allow this browser or file manager to install unknown apps. You can turn that permission off afterward.</li>
         <li><strong>Sign in with your existing Oasis account</strong> using email, Google or Apple. Afterglow connects to the Oasis cloud over Wi-Fi or mobile data.</li>
       </ol>
@@ -265,6 +266,10 @@
           <p>Under Individual lights, tap the lamp and open Color. Adjust hue and saturation or enter a hex code. Tap Apply to change that lamp. To keep the swatch on your phone, tap Save color.</p></details>
         <details><summary>Can I change the room color and leave some lamps off?</summary>
           <p>Yes, if at least one lamp is on. Leave Already on selected to change just the lit lamps, or choose Turn on all to include every lamp. If all the lamps are off, applying a room color turns them all on.</p></details>
+        <details id="activity"><summary>What if a light stops responding?</summary>
+          <p>Open <strong>More (•••) → Recent activity</strong> on Android. Look for an unconfirmed command or a change in how many lights were online. The cloud can accept a command even if the lamp stays the same.</p>
+          <p>Afterglow keeps the last 40 events in memory on your phone, without bulb names or IDs. For the web app and Python tools, <a href="computer.html#activity">check activity on your computer</a>.</p>
+        </details>
         <details><summary>Will my RGB schedules run if my phone is offline?</summary>
           <p>Yes. Each bulb stores up to ten RGB schedules and runs them even if your phone is off. You can repeat them on selected days or tap Run once for a single event. RGB colors change instantly. For a gradual fade, set a warmth schedule for a specific time, sunrise or sunset.</p></details>
         <details><summary>Can I control Oasis lights from a computer?</summary>
